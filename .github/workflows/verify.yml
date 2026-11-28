@@ -67,3 +67,54 @@ jobs:
             echo "Raw JUnit artifact: junit-$GITHUB_SHA (14 days)."
             echo "Fork PRs retain artifacts; individual Checks publication is unavailable."
           } >> "$GITHUB_STEP_SUMMARY"
+  consumer:
+    name: Released Reports Action / Health only
+    needs: verify
+    # v3.1.5's loader inherits its process environment. Do not install PR code
+    # in this contract's write-capable job; use only the protected main commit.
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    permissions:
+      contents: read
+      pull-requests: write
+    uses: Living-Proof-Labs/verification-reports-action/.github/workflows/report.yml@41ff7d6f9b5ea9901c51724d1ec995f5e868abc9 # v3.12.5
+    with:
+      definitions: tests/consumer/*.toml
+      artifact-name: health-consumer-report
+      media: true
+      comment: false
+      evaluators: Living-Proof-Labs/livingproof-evaluator-health@${{ github.sha }}/livingproof-evaluator.json
+  consumer-proof:
+    name: Health consumer provenance
+    needs: consumer
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: health-consumer-report-plan
+          path: artifacts/consumer-plan
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: health-consumer-report
+          path: artifacts/consumer-report
+      - uses: go-task/setup-task@a00fbb05ce67b35648be3c78cbc9fd85354c757e # v2.2.0
+        with:
+          version: "3.54.0"
+      - name: Require this commit's successful Health result and bound recording
+        run: task -t Taskfile.runtime.yml consumer:assert
+      - name: Summarize consumer proof
+        run: echo "Health-only consumer proof passed for $GITHUB_SHA. Download health-consumer-report (30 days); no Pages publication." >> "$GITHUB_STEP_SUMMARY"
+  consumer-skip:
+    name: Explain protected-main consumer boundary
+    needs: verify
+    if: github.event_name != 'push' || github.ref != 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+    steps:
+      - run: echo "Consumer smoke runs after Verify on protected main only. The released nested workflow declares pull-requests write and its loader inherits environment; PR and merge-group code is not installed in that job. Local assertion regressions run in CLI verification. No pull_request_target or extra secrets." >> "$GITHUB_STEP_SUMMARY"

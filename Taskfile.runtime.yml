@@ -46,3 +46,7 @@ tasks:
     desc: Check served manual identity and assets (pass --url and --commit)
     cmds:
       - uv run --locked --no-sync --no-python-downloads python tools/docs/smoke.py {{.CLI_ARGS}}
+  consumer:assert:
+    desc: Assert the downloaded Reports Action result belongs to this Health commit
+    cmds:
+      - python3 tools/assert_consumer.py --plan artifacts/consumer-plan/plan.json --reports artifacts/consumer-report --commit "$GITHUB_SHA"

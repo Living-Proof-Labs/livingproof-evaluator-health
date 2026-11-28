@@ -23,7 +23,7 @@ class PublicationTest(unittest.TestCase):
     def test_release_workflow_boundaries(self):
         workflow = yaml.load(Path(".github/workflows/docs.yml").read_text(), Loader=yaml.BaseLoader)
         jobs = workflow["jobs"]
-        self.assertEqual(set(workflow["on"]), {"pull_request", "merge_group", "push"})
+        self.assertEqual(set(workflow["on"]), {"pull_request", "merge_group", "workflow_run"})
         self.assertEqual(jobs["build"]["name"], "Documentation verification")
         self.assertEqual(jobs["release-ready"]["needs"], "build")
         self.assertEqual(jobs["release"]["needs"], "release-ready")
@@ -34,7 +34,7 @@ class PublicationTest(unittest.TestCase):
         self.assertEqual(jobs["deploy"]["needs"], ["release", "production"])
         for job in ("production", "deploy"):
             self.assertIn("needs.release.outputs.published == 'true'", jobs[job]["if"])
-            self.assertIn("github.event_name == 'push'", jobs[job]["if"])
+            self.assertIn("github.event_name == 'workflow_run'", jobs[job]["if"])
             self.assertIn("github.ref == 'refs/heads/main'", jobs[job]["if"])
         self.assertIn("needs.production.result == 'success'", jobs["deploy"]["if"])
         self.assertEqual(len(jobs["deploy"]["steps"]), 2)
@@ -63,7 +63,8 @@ class PublicationTest(unittest.TestCase):
     def test_candidate_failure_is_not_a_skipped_required_check(self):
         workflow = yaml.load(Path(".github/workflows/docs.yml").read_text(), Loader=yaml.BaseLoader)
         build = workflow["jobs"]["build"]
-        self.assertEqual(build["if"], "${{ !cancelled() }}")
+        self.assertIn("!cancelled()", build["if"])
+        self.assertIn("github.event_name != 'workflow_run'", build["if"])
         guard = build["steps"][0]
         self.assertEqual(guard["if"], "github.event_name == 'pull_request'")
         for outcome, version, expected in (
@@ -148,7 +149,7 @@ class PublicationTest(unittest.TestCase):
                         "PATH": directory + ":" + os.environ["PATH"],
                         "RESPONSES": str(data),
                         "GITHUB_REF": "refs/heads/main",
-                        "GITHUB_EVENT_NAME": "push",
+                        "GITHUB_EVENT_NAME": "workflow_run",
                         "GITHUB_REF_PROTECTED": "true",
                         "GITHUB_SHA": SHA,
                         "GITHUB_REPOSITORY": "example/repo",

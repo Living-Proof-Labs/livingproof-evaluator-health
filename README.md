@@ -73,6 +73,11 @@ siblings; before a release tag it is a development version. On a released tag,
 the installed CLI reports that stable version. The shared semantic-release workflow
 creates a GitHub Release and tag after verified protected-main
 integration; only then is the versioned production manual built and deployed.
+The release waits for the same-commit protected-main Verify run, including its
+`Health consumer provenance` assertion. The [consumer example](tests/consumer/README.md)
+declares only Health; pinned Verifier v3.1.5 still evaluates Scenario through
+its legacy wrapper. This is not a sole-evaluator-process claim.
+
 No PyPI package or container image is published. See the
 [release and publication gate](docs/verification.md#publication-gate).
 

@@ -70,8 +70,13 @@ an isolated tagged fixture. Fixture tags never touch the source repository or a 
 
 After independent review and merge to protected main:
 
-1. The **Documentation** main-push run verifies the CLI, publication tests and
-   unversioned documentation. The current protected-main guard gates release.
+1. Documentation starts from `workflow_run: Verify/completed`, not a parallel
+   main push. Its read-only API gate requires the exact same-SHA successful
+   push-to-main Verify run and successful `Health consumer provenance` job from
+   that run attempt. Failure, cancellation, skip, a foreign repository or a
+   superseded/unprotected main refuses release. Documentation verification must
+   also succeed before the writer. PR and merge-group preview/check names stay
+   unchanged.
 2. The pinned `semantic-release.yml` writer selects the version, creates the tag
    and GitHub Release, and returns version, tag, commit and publication status.
    It receives no forecast `expected-version` and does not publish packages/images.

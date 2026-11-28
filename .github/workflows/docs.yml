@@ -4,7 +4,9 @@ on:
   pull_request:
   merge_group:
     types: [checks_requested]
-  push:
+  workflow_run:
+    workflows: [Verify]
+    types: [completed]
     branches: [main]
 permissions:
   contents: read
@@ -20,7 +22,7 @@ jobs:
   build:
     name: Documentation verification
     needs: candidate
-    if: ${{ !cancelled() }}
+    if: ${{ !cancelled() && (github.event_name != 'workflow_run' || (github.event.workflow_run.event == 'push' && github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.head_repository.full_name == github.repository && github.event.workflow_run.head_sha == github.sha)) }}
     env:
       DOCS_KIND: ${{ github.event_name == 'pull_request' && 'candidate' || 'verification' }}
       MANUAL_VERSION: ${{ needs.candidate.outputs.semver-version }}
@@ -72,28 +74,29 @@ jobs:
           echo "Documentation review artifact (14 days): $PREVIEW_URL" >> "$GITHUB_STEP_SUMMARY"
   release-ready:
     needs: build
-    if: ${{ !cancelled() && needs.build.result == 'success' && github.event_name == 'push' && github.ref == 'refs/heads/main' }}
+    if: ${{ !cancelled() && needs.build.result == 'success' && github.event_name == 'workflow_run' && github.ref == 'refs/heads/main' }}
     runs-on: ubuntu-24.04
     permissions:
       contents: read
+      actions: read
     steps:
-      - name: Require verified current protected main before release
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - name: Require successful exact-commit Verify and Health consumer provenance
         env:
           GH_TOKEN: ${{ github.token }}
-        run: |
-          set -euo pipefail
-          test "$GITHUB_REF_PROTECTED" = true
-          current=$(gh api "repos/$GITHUB_REPOSITORY/branches/main" --jq '[.commit.sha, .protected] | @tsv')
-          test "$current" = "$GITHUB_SHA"$'\t'true
+        run: python3 tools/docs/release_gate.py
   release:
     needs: release-ready
-    if: ${{ !cancelled() && needs.release-ready.result == 'success' && github.event_name == 'push' && github.ref == 'refs/heads/main' }}
+    if: ${{ !cancelled() && needs.release-ready.result == 'success' && github.event_name == 'workflow_run' && github.ref == 'refs/heads/main' }}
     permissions:
       contents: write
     uses: Living-Proof-Labs/collaboration-guidelines/.github/workflows/semantic-release.yml@v9.9.12
   production:
     needs: release
-    if: ${{ !cancelled() && needs.release.result == 'success' && needs.release.outputs.published == 'true' && github.event_name == 'push' && github.ref == 'refs/heads/main' }}
+    if: ${{ !cancelled() && needs.release.result == 'success' && needs.release.outputs.published == 'true' && github.event_name == 'workflow_run' && github.ref == 'refs/heads/main' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     permissions:
@@ -111,7 +114,7 @@ jobs:
         run: |
           set -euo pipefail
           test "$GITHUB_REF" = refs/heads/main
-          test "$GITHUB_EVENT_NAME" = push
+          test "$GITHUB_EVENT_NAME" = workflow_run
           test "$GITHUB_REF_PROTECTED" = true
           python3 - <<'PYCODE'
           import json, os, re, subprocess
@@ -170,7 +173,7 @@ jobs:
           path: artifacts/site
   deploy:
     needs: [release, production]
-    if: ${{ !cancelled() && needs.production.result == 'success' && needs.release.outputs.published == 'true' && github.event_name == 'push' && github.ref == 'refs/heads/main' }}
+    if: ${{ !cancelled() && needs.production.result == 'success' && needs.release.outputs.published == 'true' && github.event_name == 'workflow_run' && github.ref == 'refs/heads/main' }}
     outputs:
       page-url: ${{ steps.deployment.outputs.page_url }}
     runs-on: ubuntu-24.04
@@ -193,7 +196,7 @@ jobs:
         run: |
           set -euo pipefail
           test "$GITHUB_REF" = refs/heads/main
-          test "$GITHUB_EVENT_NAME" = push
+          test "$GITHUB_EVENT_NAME" = workflow_run
           test "$GITHUB_REF_PROTECTED" = true
           python3 - <<'PYCODE'
           import json, os, re, subprocess
