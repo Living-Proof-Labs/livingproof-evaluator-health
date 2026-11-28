@@ -15,8 +15,9 @@ The released Verifier v3.1.5 loader installs the full Git commit and records its
 installed version, descriptor digest, exit code and outcome. The read-only
 assertion checks the declaration, successful exact-commit provenance, sole
 Health advisory result, absence of Run Integrity results, and digest-bound
-recording and original evidence. Standard scenario report sections are not
-additional caller-declared evaluators and are not removed.
+recording and original evidence. Health is the only **declared** evaluator. Pinned Verifier v3.1.5 still
+evaluates Scenario through its legacy wrapper; this is not a claim that Health
+is the sole evaluator process. Those standard report sections are not removed.
 
 ## Security boundary
 
@@ -43,3 +44,14 @@ GITHUB_SHA=<exact-main-commit-from-the-run> task -t Taskfile.runtime.yml consume
 ```
 
 This check does not assign a Health grade or require a robot PASS.
+
+## Release ordering
+
+Documentation previews keep their PR and merge-group checks. On main, the
+Documentation workflow starts only when Verify completes. Before the release
+writer, a read-only API guard requires a successful same-SHA main push Verify
+run and a successful `Health consumer provenance` job from that run attempt.
+Missing, skipped, failed, cancelled, stale-main and foreign-repository evidence
+refuses publication. Documentation is verified before release; production still
+builds the actual published tag/commit and verifies the live manual afterward.
+There is no manual publication trigger.
