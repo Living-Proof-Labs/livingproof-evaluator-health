@@ -31,12 +31,21 @@ def verify(plan_path, reports, commit):
     line = f"{REPOSITORY}@{commit}/livingproof-evaluator.json"
     plan = json.loads(plan_path.read_bytes())
     require(plan["evaluators"]["lines"] == [line], "only the tested Health commit may be declared")
+    robot = {
+        "repository": "Living-Proof-Labs/livingproof-unitree-g1",
+        "ref": "d554c8243a12849dc7fe8acc1921bb3d4e5239a7",
+    }
+    require(
+        all(plan["robot"].get(key) == value for key, value in robot.items()),
+        "wrong robot under test: expected released G1, not the evaluator caller",
+    )
     definitions = plan["definitions"]
     require(len(definitions) == 1, "expected exactly one definition")
     require(
         definitions[0]["execution"] == "capability-verifier", "fixture mode cannot prove Health"
     )
     require(definitions[0]["configurations"] == ["stock"], "expected one stock configuration")
+    require(definitions[0]["robot"] == robot, "trial matrix names the wrong robot")
     paths = list(reports.rglob("report.json"))
     require(len(paths) == 1, "expected exactly one collected report")
     path = paths[0]

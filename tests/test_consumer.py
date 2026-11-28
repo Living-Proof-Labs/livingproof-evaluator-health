@@ -22,6 +22,12 @@ def artifacts(tmp_path):
         "evaluators": {"lines": [line]},
         "definitions": [{"execution": "capability-verifier", "configurations": ["stock"]}],
     }
+    robot = {
+        "repository": "Living-Proof-Labs/livingproof-unitree-g1",
+        "ref": "d554c8243a12849dc7fe8acc1921bb3d4e5239a7",
+    }
+    plan["robot"] = robot.copy()
+    plan["definitions"][0]["robot"] = robot.copy()
     inputs = []
     for role in ["observation", "evidence-manifest", "media-manifest", "recording"]:
         data = role.encode()
@@ -132,5 +138,16 @@ def test_workflow_trust_boundary_and_lock():
     )
     definition = ROOT / "tests/consumer" / lock["definition"]["path"]
     assert hashlib.sha256(definition.read_bytes()).hexdigest() == lock["definition"]["sha256"]
+    assert f"repository: {lock['robot']['repository']}" in consumer_job
+    assert f"ref: {lock['robot']['commit']} # {lock['robot']['ref']}" in consumer_job
     assert "evaluators" not in lock
     assert lock["plan"]["trials"]["count"] == 1
+
+
+@pytest.mark.parametrize("target", ["robot", "matrix"])
+def test_rejects_evaluator_caller_as_robot(artifacts, target):
+    plan = artifacts[1]
+    destination = plan["robot"] if target == "robot" else plan["definitions"][0]["robot"]
+    destination.update(repository=consumer.REPOSITORY, ref=SHA)
+    with pytest.raises(ValueError, match="robot"):
+        run(artifacts)

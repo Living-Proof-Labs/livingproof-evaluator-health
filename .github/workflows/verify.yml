@@ -79,6 +79,8 @@ jobs:
     uses: Living-Proof-Labs/verification-reports-action/.github/workflows/report.yml@41ff7d6f9b5ea9901c51724d1ec995f5e868abc9 # v3.12.5
     with:
       definitions: tests/consumer/*.toml
+      repository: Living-Proof-Labs/livingproof-unitree-g1
+      ref: d554c8243a12849dc7fe8acc1921bb3d4e5239a7 # v2.3.34
       artifact-name: health-consumer-report
       media: true
       comment: false

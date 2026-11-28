@@ -8,7 +8,10 @@ open its `report.html`. Nothing is deployed to Pages.
 The one-trial stock G1 definition and lock come from that Action release's
 `tests/smoke/g1`. The unused legacy lock `evaluators` field is removed; the only
 caller declaration is Health at the exact `github.sha` being verified, not the
-latest Health release. Fixture execution cannot exercise the evaluator loader,
+latest Health release. The reusable workflow separately receives explicit robot
+`repository` and `ref` inputs for G1 v2.3.34, matching the lock. Without those
+inputs the Action defaults to testing the caller repository as a robot; the
+definition alone does not select the robot checkout. Fixture execution cannot exercise the evaluator loader,
 so this stage records one real pinned G1 simulation with MCAP.
 
 The released Verifier v3.1.5 loader installs the full Git commit and records its
