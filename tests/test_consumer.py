@@ -47,7 +47,7 @@ def artifacts(tmp_path):
         "outcome": "result",
     }
     result = {
-        "evaluator": {"id": consumer.IDENTITY, "kind": "advisory", "version": "1.4.2.dev1"},
+        "evaluator": {"id": consumer.IDENTITY, "kind": "advisory", "version": "1.4.2-dev.1"},
         "inputs": inputs,
         "advisory": {
             "trials": [binding],

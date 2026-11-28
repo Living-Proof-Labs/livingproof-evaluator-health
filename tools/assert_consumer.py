@@ -63,7 +63,9 @@ def verify(plan_path, reports, commit):
     require(result["evaluator"]["kind"] == "advisory", "Health must remain advisory")
     require(result["evaluator"]["id"] == IDENTITY, "wrong evaluator identity")
     require(
-        result["evaluator"]["version"] == record["installed_version"], "result version mismatch"
+        result["evaluator"]["version"]
+        == re.sub(r"\.dev([0-9]+)$", r"-dev.\1", record["installed_version"]),
+        "result version mismatch",
     )
     citation = result["advisory"]["details_file"]
     details = json.loads(bound_file(path.parent, citation["uri"], citation["sha256"]))
