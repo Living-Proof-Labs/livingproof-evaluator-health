@@ -70,9 +70,11 @@ jobs:
   consumer:
     name: Released Reports Action / Health only
     needs: verify
-    # v3.1.5's loader inherits its process environment. Do not install PR code
-    # in this contract's write-capable job; use only the protected main commit.
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    # Authorized standard consumer contract for trusted same-repository PRs.
+    # github.sha is the tested PR merge revision, not the source-branch head.
+    if: >-
+      (github.event_name == 'push' && github.ref == 'refs/heads/main') ||
+      (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository)
     permissions:
       contents: read
       pull-requests: write
@@ -83,7 +85,7 @@ jobs:
       ref: d554c8243a12849dc7fe8acc1921bb3d4e5239a7 # v2.3.34
       artifact-name: health-consumer-report
       media: true
-      comment: false
+      comment: ${{ github.event_name == 'pull_request' }}
       evaluators: Living-Proof-Labs/livingproof-evaluator-health@${{ github.sha }}/livingproof-evaluator.json
   consumer-proof:
     name: Health consumer provenance
@@ -112,11 +114,13 @@ jobs:
       - name: Summarize consumer proof
         run: echo "Health-only consumer proof passed for $GITHUB_SHA. Download health-consumer-report (30 days); no Pages publication." >> "$GITHUB_STEP_SUMMARY"
   consumer-skip:
-    name: Explain protected-main consumer boundary
+    name: Explain consumer trust boundary
     needs: verify
-    if: github.event_name != 'push' || github.ref != 'refs/heads/main'
+    if: >-
+      !((github.event_name == 'push' && github.ref == 'refs/heads/main') ||
+      (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository))
     runs-on: ubuntu-24.04
     permissions:
       contents: read
     steps:
-      - run: echo "Consumer smoke runs after Verify on protected main only. The released nested workflow declares pull-requests write and its loader inherits environment; PR and merge-group code is not installed in that job. Local assertion regressions run in CLI verification. No pull_request_target or extra secrets." >> "$GITHUB_STEP_SUMMARY"
+      - run: echo "Consumer smoke runs after Verify on main and trusted same-repository PRs. Fork PRs and merge groups skip the privileged consumer; assertion regressions still run. No pull_request_target or extra secrets." >> "$GITHUB_STEP_SUMMARY"

@@ -126,7 +126,8 @@ def test_workflow_trust_boundary_and_lock():
     consumer_job = workflow.split("\n  consumer:\n")[1].split("\n  consumer-proof:")[0]
     assert "needs: verify" in consumer_job
     assert "github.event_name == 'push' && github.ref == 'refs/heads/main'" in consumer_job
-    assert "comment: false" in consumer_job
+    assert "comment: ${{ github.event_name == 'pull_request' }}" in consumer_job
+    assert "github.event.pull_request.head.repo.full_name == github.repository" in consumer_job
     assert "@${{ github.sha }}/livingproof-evaluator.json" in consumer_job
     assert "@41ff7d6f9b5ea9901c51724d1ec995f5e868abc9" in consumer_job
     assert "pull_request_target:" not in workflow
@@ -151,3 +152,29 @@ def test_rejects_evaluator_caller_as_robot(artifacts, target):
     destination.update(repository=consumer.REPOSITORY, ref=SHA)
     with pytest.raises(ValueError, match="robot"):
         run(artifacts)
+
+
+@pytest.mark.parametrize(
+    "event,ref,head_repo,expected",
+    [
+        ("push", "refs/heads/main", "", True),
+        ("push", "refs/heads/feature", "", False),
+        ("pull_request", "refs/pull/22/merge", consumer.REPOSITORY, True),
+        ("pull_request", "refs/pull/22/merge", "fork/health", False),
+        ("merge_group", "refs/heads/gh-readonly-queue/main/test", consumer.REPOSITORY, False),
+    ],
+)
+def test_actual_consumer_condition(event, ref, head_repo, expected):
+    workflow = (ROOT / ".github/workflows/verify.yml").read_text()
+    job = workflow.split("\n  consumer:\n")[1].split("\n  consumer-proof:")[0]
+    condition = job.split("    if: >-\n")[1].split("    permissions:")[0].strip()
+    for key, value in {
+        "github.event.pull_request.head.repo.full_name": head_repo,
+        "github.event_name": event,
+        "github.repository": consumer.REPOSITORY,
+        "github.ref": ref,
+    }.items():
+        condition = condition.replace(key, repr(value))
+    # Evaluate only this checked-in boolean expression, with no builtins available.
+    condition = condition.replace("||", "or").replace("&&", "and")
+    assert eval(" ".join(condition.splitlines()), {"__builtins__": {}}) is expected

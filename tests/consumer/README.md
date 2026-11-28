@@ -1,6 +1,7 @@
 # Health-only downstream consumer
 
-After CLI verification succeeds on a protected `main` push, Verify calls Reports
+After CLI verification succeeds on a protected `main` push or a trusted
+same-repository PR, Verify calls Reports
 Action v3.12.5 at `41ff7d6f9b5ea9901c51724d1ec995f5e868abc9` and then checks its
 uploaded report. Download `health-consumer-report` from that run (30 days) and
 open its `report.html`. Nothing is deployed to Pages.
@@ -24,19 +25,30 @@ is the sole evaluator process. Those standard report sections are not removed.
 
 ## Security boundary
 
-The nested workflow requires job-scoped `contents: read` and
-`pull-requests: write` even with `comment: false`. The loader inherits its
-process environment rather than explicitly stripping credentials. For that
-reason this integration installs only protected-main source. PRs (including
-same-repository PRs) and merge groups explicitly skip the consumer stage; they
-still test the assertion code. No synthetic PR merge SHA is represented as a
-source-branch head. On main, checkout, evaluator declaration and asserted SHA
-are identical. No `pull_request_target`, inherited secrets, persisted checkout
-credentials, or repository permission changes are used.
+The standard nested workflow requires job-scoped `contents: read` and
+`pull-requests: write`. It is explicitly authorized for trusted same-repository
+PRs and main. The loader inherits its process environment rather than explicitly
+stripping credentials; this is not a sandbox for untrusted contributions. Fork
+PRs and merge groups skip the privileged consumer and explain why; they retain
+the ordinary verification and assertion regression tests. No
+`pull_request_target`, inherited secrets, persisted checkout credentials, or
+repository permission changes are used. The assertion job remains read-only.
 
-A future released read-only loader/workflow boundary can enable candidate PR
-execution separately. This example needs no Reports Action release per Health
-commit. See Health #20.
+On PRs, checkout and the Health declaration both use `github.sha`, GitHub's
+synthetic merge revision tested by CLI verification. This is deliberately not
+the source-branch head. On main, that SHA is the integrated main commit. The
+artifact assertion requires the exact corresponding immutable source revision.
+No Reports Action version bump is needed for each Health commit.
+
+`comment` is requested only on PRs. There is a released upstream limitation:
+Verifier v3.1.5 `scenario.yml` permits its comment job only when the robot
+repository equals the caller (or is unspecified). G1 differs from Health, so
+this standard call cannot currently post the report comment. If that job were
+eligible, its destination is `github.repository` and the caller PR number, not
+the robot repository. Do not omit the robot input to bypass this guard: that
+would test Health as the robot again. The downloadable report and provenance
+assertion still demonstrate the consumer. Comment routing needs a separate
+released upstream change; this example does not reimplement it.
 
 To check downloaded artifacts locally, place the plan at
 `artifacts/consumer-plan/plan.json` and the collected report under
