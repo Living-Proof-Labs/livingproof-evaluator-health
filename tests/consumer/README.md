@@ -19,7 +19,11 @@ The released Verifier v3.1.5 loader installs the full Git commit and records its
 installed version, descriptor digest, exit code and outcome. The read-only
 assertion checks the declaration, successful exact-commit provenance, sole
 Health advisory result, absence of Run Integrity results, and digest-bound
-recording and original evidence. Health is the only **declared** evaluator. Pinned Verifier v3.1.5 still
+recording and original evidence. It verifies every final file against the collected
+`SHA256SUMS`, then maps the known original artifact-relative input names to the
+collector’s `evidence/` and `evidence/mcap/` layout without changing their digests.
+Unknown mappings, missing files, symlinks and unlisted files refuse the proof.
+Health is the only **declared** evaluator. Pinned Verifier v3.1.5 still
 evaluates Scenario through its legacy wrapper; this is not a claim that Health
 is the sole evaluator process. Those standard report sections are not removed.
 
