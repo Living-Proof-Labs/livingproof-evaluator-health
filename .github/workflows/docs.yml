@@ -101,6 +101,7 @@ jobs:
     timeout-minutes: 10
     permissions:
       contents: read
+      actions: read
     env:
       DOCS_KIND: release
       MANUAL_VERSION: ${{ needs.release.outputs.version }}
@@ -168,6 +169,21 @@ jobs:
           uv run --locked --no-sync python -m livingproof_evaluator_health --help
       - run: task -t Taskfile.runtime.yml docs:build
       - run: task -t Taskfile.runtime.yml docs:verify
+      - name: Verify and stage the released main consumer artifacts
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 tools/docs/reports.py stage artifacts/published-consumer
+      - name: Build the public reports section with the released site action
+        uses: Living-Proof-Labs/verification-reports-action/site@41ff7d6f9b5ea9901c51724d1ec995f5e868abc9 # v3.12.5
+        with:
+          runs-dir: artifacts/published-consumer/report
+          output-dir: artifacts/reports-site/reports
+          evaluators: Living-Proof-Labs/livingproof-evaluator-health@${{ needs.release.outputs.commit }}/livingproof-evaluator.json
+          site-url: https://docs.livingprooflabs.com/livingproof-evaluator-health/
+          restore-history: auto
+          upload-artifact: 'false'
+      - name: Attach verified reports to the released manual
+        run: python3 tools/docs/reports.py attach artifacts/site artifacts/reports-site/reports artifacts/published-consumer/publication.json
       - uses: actions/upload-pages-artifact@56afc609e74202658d3ffba0e8f6dda462b719fa # v3.0.1
         with:
           path: artifacts/site
@@ -250,4 +266,4 @@ jobs:
           PAGE_URL: ${{ needs.deploy.outputs.page-url }}
           RELEASE_COMMIT: ${{ needs.release.outputs.commit }}
           RELEASE_VERSION: ${{ needs.release.outputs.version }}
-        run: python3 tools/docs/smoke.py --url "$PAGE_URL" --commit "$RELEASE_COMMIT" --version "$RELEASE_VERSION" --attempts 6
+        run: python3 tools/docs/smoke.py --url "$PAGE_URL" --commit "$RELEASE_COMMIT" --version "$RELEASE_VERSION" --attempts 6 --reports

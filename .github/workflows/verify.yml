@@ -91,7 +91,7 @@ jobs:
     name: Health consumer provenance
     needs: consumer
     runs-on: ubuntu-24.04
-    timeout-minutes: 5
+    timeout-minutes: 10
     permissions:
       contents: read
     steps:
@@ -111,6 +111,15 @@ jobs:
           version: "3.54.0"
       - name: Require this commit's successful Health result and bound recording
         run: task -t Taskfile.runtime.yml consumer:assert
+      - name: Build report review artifact with the released site action
+        uses: Living-Proof-Labs/verification-reports-action/site@41ff7d6f9b5ea9901c51724d1ec995f5e868abc9 # v3.12.5
+        with:
+          runs-dir: artifacts/consumer-report
+          output-dir: artifacts/consumer-site/reports
+          evaluators: Living-Proof-Labs/livingproof-evaluator-health@${{ github.sha }}/livingproof-evaluator.json
+          restore-history: 'false'
+          upload-artifact: 'true'
+          artifact-name: health-reports-preview
       - name: Summarize consumer proof
         run: echo "Health-only consumer proof passed for $GITHUB_SHA. Download health-consumer-report (30 days); no Pages publication." >> "$GITHUB_STEP_SUMMARY"
   consumer-skip:

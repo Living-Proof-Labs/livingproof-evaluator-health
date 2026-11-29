@@ -4,7 +4,10 @@ After CLI verification succeeds on a protected `main` push or a trusted
 same-repository PR, Verify calls Reports
 Action v3.12.5 at `41ff7d6f9b5ea9901c51724d1ec995f5e868abc9` and then checks its
 uploaded report. Download `health-consumer-report` from that run (30 days) and
-open its `report.html`. Nothing is deployed to Pages.
+open its `report.html`, or download `health-reports-preview` for the shared site
+view. These Verify artifacts never deploy to Pages. After an immutable release,
+the separate protected Documentation workflow publishes only the matching
+successful main run in the [manual reports](https://docs.livingprooflabs.com/livingproof-evaluator-health/reports/).
 
 The one-trial stock G1 definition and lock come from that Action release's
 `tests/smoke/g1`. The unused legacy lock `evaluators` field is removed; the only
