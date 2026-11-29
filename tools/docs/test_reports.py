@@ -12,6 +12,8 @@ from unittest.mock import patch
 import zipfile
 
 import reports
+import report_pins
+import smoke
 import yaml
 
 
@@ -147,4 +149,94 @@ class ReportsTests(unittest.TestCase):
             steps[render]["with"]["evaluators"],
             "Living-Proof-Labs/livingproof-evaluator-health@${{ needs.release.outputs.commit }}/livingproof-evaluator.json",
         )
-        self.assertTrue(steps[render]["uses"].endswith("@41ff7d6f9b5ea9901c51724d1ec995f5e868abc9"))
+        report_pins.check(
+            (root / ".github/workflows/verify.yml").read_text(),
+            (root / ".github/workflows/docs.yml").read_text(),
+        )
+
+
+class ReportPinTests(unittest.TestCase):
+    def setUp(self):
+        root = Path(__file__).resolve().parents[2]
+        self.verify = (root / ".github/workflows/verify.yml").read_text()
+        self.docs = (root / ".github/workflows/docs.yml").read_text()
+        sha, tag = report_pins.check(self.verify, self.docs)
+        self.old = sha + " # " + tag
+
+    def test_coordinated_future_release_needs_no_new_literal(self):
+        pin = "a" * 40 + " # v4.5.6"
+        self.assertEqual(
+            report_pins.check(self.verify.replace(self.old, pin), self.docs.replace(self.old, pin)),
+            ("a" * 40, "v4.5.6"),
+        )
+
+    def test_refuses_bad_shape_and_disagreement(self):
+        for pin in (
+            "main # v4.5.6",
+            "v4.5.6 # v4.5.6",
+            "a" * 39 + " # v4.5.6",
+            "a" * 40,
+            "a" * 40 + " # v4.5.6-rc.1",
+        ):
+            with self.subTest(pin=pin), self.assertRaises(AssertionError):
+                report_pins.check(
+                    self.verify.replace(self.old, pin), self.docs.replace(self.old, pin)
+                )
+        for pin in ("a" * 40 + " # v4.5.6", self.old.split(" # ")[0] + " # v99.0.0"):
+            with self.subTest(pin=pin), self.assertRaises(AssertionError):
+                report_pins.check(self.verify, self.docs.replace(self.old, pin))
+            with self.subTest(pin=pin), self.assertRaises(AssertionError):
+                report_pins.check(self.verify.replace(self.old, pin, 1), self.docs)
+
+    def test_refuses_wrong_missing_or_duplicate_production_site(self):
+        line = next(line for line in self.docs.splitlines() if "/site@" in line)
+        for replacement in (
+            "",
+            line + "\n" + line,
+            line.replace("Living-Proof-Labs/", "other/"),
+            line.replace("/site@", "/other@"),
+        ):
+            with self.subTest(replacement=replacement), self.assertRaises(AssertionError):
+                report_pins.check(self.verify, self.docs.replace(line, replacement))
+
+    def test_refuses_wrong_owner_path_missing_or_duplicate_call(self):
+        body = report_pins.job(self.verify, "consumer")
+        line = next(x for x in body.splitlines() if x.strip().startswith("uses:"))
+        for bad in (
+            body.replace("Living-Proof-Labs/", "other/"),
+            body.replace("workflows/report.yml", "workflows/other.yml"),
+            body.replace(line, ""),
+            body.replace(line, line + "\n" + line),
+        ):
+            with self.subTest(body=bad), self.assertRaises(AssertionError):
+                report_pins.pin(bad, ".github/workflows/report.yml")
+
+
+class HealthOnlyDetailTests(unittest.TestCase):
+    def panel(self, title):
+        return f'<div class="eval-tabpanel" role="tabpanel"><div><h4>{title}</h4></div></div>'
+
+    def test_health_only_and_non_panel_scenario_mentions(self):
+        smoke.require_health_only(
+            self.panel("Health")
+            + '<p>Scenario provenance remains raw.</p><script>{"title":"Scenario"}</script>'
+        )
+
+    def test_missing_duplicate_and_other_panels_refused(self):
+        for html in (
+            "Health",
+            self.panel("Scenario"),
+            self.panel("Health") * 2,
+            self.panel("Health") + self.panel("Scenario"),
+            self.panel("Health") + self.panel("Run Integrity"),
+        ):
+            with self.subTest(html=html), self.assertRaises(ValueError):
+                smoke.require_health_only(html)
+
+    def test_opt_in_requires_bound_reports(self):
+        with self.assertRaisesRegex(ValueError, "release-bound"):
+            smoke.check("https://example.invalid", "a" * 40, health_only=True)
+
+    def test_current_workflow_does_not_enable_future_assertion(self):
+        root = Path(__file__).resolve().parents[2]
+        self.assertNotIn("--health-only", (root / ".github/workflows/docs.yml").read_text())

@@ -215,6 +215,23 @@ class PublicationTest(unittest.TestCase):
                     )
                 )
                 check(url, SHA, "1.2.3", reports=True)
+                # Opt-in applies only to publication.json's exact current detail.
+                history = root / "reports/g1/hallway/runs/11/index.html"
+                history.parent.mkdir(parents=True)
+                historical_bytes = (
+                    b'<div class="eval-tabpanel" role="tabpanel"><h4>Scenario</h4></div>'
+                )
+                history.write_bytes(historical_bytes)
+                detail.write_text(
+                    '<div class="eval-tabpanel" role="tabpanel"><h4>Health</h4></div>'
+                )
+                check(url, SHA, "1.2.3", reports=True, health_only=True)
+                self.assertEqual(history.read_bytes(), historical_bytes)
+                detail.write_bytes(detail.read_bytes() + historical_bytes)
+                with self.assertRaisesRegex(ValueError, "exactly one evaluator"):
+                    check(url, SHA, "1.2.3", reports=True, health_only=True)
+                # Existing released behavior remains accepted without the opt-in.
+                check(url, SHA, "1.2.3", reports=True)
                 detail.write_text("Scenario only")
                 with self.assertRaisesRegex(ValueError, "report content"):
                     check(url, SHA, "1.2.3", reports=True)

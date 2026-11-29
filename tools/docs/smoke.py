@@ -24,7 +24,51 @@ class Assets(HTMLParser):
             self.urls.append(attrs["href"])
 
 
-def check(base, commit, version=None, reports=False):
+class EvaluatorPanels(HTMLParser):
+    """Read native Reporter panel headings, not Scenario mentions in prose/JSON."""
+
+    def __init__(self):
+        super().__init__()
+        self.depth = 0
+        self.panels = 0
+        self.heading = None
+        self.titles = []
+
+    def handle_starttag(self, tag, attributes):
+        attrs = dict(attributes)
+        if tag == "div":
+            if self.depth:
+                self.depth += 1
+            if "eval-tabpanel" in attrs.get("class", "").split():
+                self.panels += 1
+                if attrs.get("role") != "tabpanel" or self.depth:
+                    raise ValueError("Unexpected evaluator panel structure")
+                self.depth = 1
+        if self.depth and tag == "h4":
+            self.heading = []
+
+    def handle_data(self, data):
+        if self.heading is not None:
+            self.heading.append(data)
+
+    def handle_endtag(self, tag):
+        if tag == "h4" and self.heading is not None:
+            self.titles.append(" ".join("".join(self.heading).split()))
+            self.heading = None
+        if tag == "div" and self.depth:
+            self.depth -= 1
+
+
+def require_health_only(html):
+    panels = EvaluatorPanels()
+    panels.feed(html)
+    if panels.depth or panels.panels != 1 or panels.titles != ["Health"]:
+        raise ValueError("Expected exactly one evaluator panel: Health")
+
+
+def check(base, commit, version=None, reports=False, health_only=False):
+    if health_only and not reports:
+        raise ValueError("Health-only proof requires release-bound reports")
     base = base.rstrip("/") + "/"
 
     def fetch(path):
@@ -78,6 +122,8 @@ def check(base, commit, version=None, reports=False):
             html = fetch(path).decode()
             if not html or (path.endswith(detail) and "Health" not in html):
                 raise ValueError("Missing published report content")
+            if health_only and path == "reports/" + detail:
+                require_health_only(html)
     print(f"PASS: served manual {commit}; landing, reference, identity and assets")
 
 
@@ -87,6 +133,11 @@ def main():
     parser.add_argument("--commit", required=True, help="Expected full source commit SHA")
     parser.add_argument("--version", help="Require the published stable release version")
     parser.add_argument("--reports", action="store_true", help="Check the released consumer report")
+    parser.add_argument(
+        "--health-only",
+        action="store_true",
+        help="Require only Health on the exact published detail (requires --reports)",
+    )
     parser.add_argument("--attempts", type=int, default=1, help="Retry count for Pages propagation")
     args = parser.parse_args()
     if urlsplit(args.url).scheme not in {"http", "https"}:
@@ -95,7 +146,7 @@ def main():
         parser.error("Expected a 40-character SHA and 1–6 attempts")
     for attempt in range(args.attempts):
         try:
-            check(args.url, args.commit, args.version, args.reports)
+            check(args.url, args.commit, args.version, args.reports, args.health_only)
             return
         except (OSError, ValueError, KeyError) as exc:
             if attempt == args.attempts - 1:
