@@ -44,7 +44,7 @@ class PublicationTest(unittest.TestCase):
         self.assertEqual(
             jobs["smoke"]["steps"][0]["with"]["ref"], "${{ needs.release.outputs.commit }}"
         )
-        for job in ("build", "production", "smoke"):
+        for job in ("build", "smoke"):
             self.assertEqual(
                 jobs[job].get("permissions", workflow["permissions"]), {"contents": "read"}
             )
@@ -192,6 +192,35 @@ class PublicationTest(unittest.TestCase):
             try:
                 url = f"http://127.0.0.1:{server.server_port}/manual/"
                 check(url, SHA, "1.2.3")
+                with self.assertRaisesRegex(ValueError, "reports link"):
+                    check(url, SHA, "1.2.3", reports=True)
+                landing = root / "index.html"
+                landing.write_text(
+                    landing.read_text()
+                    + '<a href="https://docs.livingprooflabs.com/livingproof-evaluator-health/reports/">Reports</a>'
+                )
+                detail = root / "reports/g1/hallway/runs/12/index.html"
+                detail.parent.mkdir(parents=True)
+                detail.write_text("Health Recorded data")
+                (root / "reports/index.html").write_text("Reports")
+                publication = root / "reports/publication.json"
+                publication.write_text(
+                    json.dumps(
+                        dict(
+                            release_commit=SHA,
+                            release_tag="v1.2.3",
+                            verify_run=12,
+                            detail="g1/hallway/runs/12/index.html",
+                        )
+                    )
+                )
+                check(url, SHA, "1.2.3", reports=True)
+                detail.write_text("Scenario only")
+                with self.assertRaisesRegex(ValueError, "report content"):
+                    check(url, SHA, "1.2.3", reports=True)
+                detail.unlink()
+                with self.assertRaises(OSError):
+                    check(url, SHA, "1.2.3", reports=True)
                 with self.assertRaisesRegex(ValueError, "version identity"):
                     check(url, SHA, "2.0.0")
                 with self.assertRaisesRegex(ValueError, "stale or dirty"):

@@ -87,6 +87,13 @@ After independent review and merge to protected main:
 4. Production checks out that exact commit with tags, installs without a candidate
    override, runs the actual CLI help/version and requires its version to match
    the release. The manual records the stable version, tag and exact commit.
+   Its report section uses the released Reports Action `/site`: a read-only guard
+   selects the exact successful main Verify run/attempt, checks both artifact ZIP
+   digests, safely extracts them, and reruns the complete consumer provenance and
+   file-manifest assertion. Only this public deterministic G1 input is eligible.
+   `reports/publication.json` records the release, run/attempt and artifact IDs/digests.
+   The shared renderer restores this manual's prior report history and applies
+   its normal evidence retention. It does not publish PR/fork artifacts.
 5. The privileged deployment job repeats the release/current-main checks inside
    the workflow's serialization, then deploys the same-run Pages artifact. It
    never checks out or executes project code. Its URL is passed to a separate
