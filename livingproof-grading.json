@@ -14,6 +14,13 @@
   },
   "arguments": [
     "{evidence_manifest}",
+    {
+      "if": "media_dir",
+      "then": [
+        "--media",
+        "{media_dir}"
+      ]
+    },
     "--out",
     "{result_dir}"
   ],

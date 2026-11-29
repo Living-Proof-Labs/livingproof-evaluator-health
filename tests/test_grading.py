@@ -93,3 +93,60 @@ def test_descriptor_and_default_preserved():
     )
     Draft202012Validator(schema, registry=registry()).validate(descriptor)
     assert json.loads((root / "livingproof-evaluator.json").read_bytes())["kind"] == "advisory"
+
+
+def invoke_grade(evidence, out, media=None):
+    command = [
+        sys.executable,
+        "-m",
+        "livingproof_evaluator_health.grading",
+        str(evidence),
+        "--out",
+        str(out),
+    ]
+    if media is not None:
+        command += ["--media", str(media)]
+    return subprocess.run(command, capture_output=True, text=True)
+
+
+def test_opted_in_recording_uses_same_generator(evidence, tmp_path):
+    from livingproof_evaluator_health.advisory import write_advisory
+
+    media = evidence.parent / "mcap"
+    out = tmp_path / "graded"
+    proc = invoke_grade(evidence, out, media)
+    assert proc.returncode == 0, proc.stderr
+    write_advisory(evidence, media, tmp_path / "advisory/result.json")
+    raw = (out / "health.json").read_bytes()
+    assert raw == (tmp_path / "advisory/health.json").read_bytes()
+    result = json.loads((out / "trial-01.json").read_bytes())
+    assert [i for i in result["inputs"] if i["role"] == "recording"] == [
+        {"role": "recording", "uri": "health.json", "sha256": hashlib.sha256(raw).hexdigest()}
+    ]
+    assert errors("evaluator-result.schema.json", result) == []
+    assert result["scenario"]["steps"][0]["verdict"] == "PASS"
+
+
+def test_without_media_does_not_claim_recording(evidence, tmp_path):
+    out = tmp_path / "graded"
+    assert invoke_grade(evidence, out).returncode == 0
+    assert not (out / "health.json").exists()
+    result = json.loads((out / "trial-01.json").read_bytes())
+    assert not any(i["role"] == "recording" for i in result["inputs"])
+
+
+def test_bad_media_refused_before_any_output(evidence, tmp_path):
+    media = evidence.parent / "mcap"
+    (media / "media.json").write_text("{}")
+    out = tmp_path / "graded"
+    assert invoke_grade(evidence, out, media).returncode == 2
+    assert not out.exists()
+
+
+@pytest.mark.parametrize("occupied", ["health.json", "trial-01.json"])
+def test_existing_output_preserved(evidence, tmp_path, occupied):
+    out = tmp_path / "graded"
+    out.mkdir()
+    (out / occupied).write_bytes(b"existing")
+    assert invoke_grade(evidence, out, evidence.parent / "mcap").returncode == 2
+    assert {p.name: p.read_bytes() for p in out.iterdir()} == {occupied: b"existing"}
