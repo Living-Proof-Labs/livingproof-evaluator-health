@@ -223,10 +223,39 @@ class PublicationTest(unittest.TestCase):
                 )
                 history.write_bytes(historical_bytes)
                 detail.write_text(
-                    '<div class="eval-tabpanel" role="tabpanel"><h4>Health</h4></div>'
+                    '<div class="eval-tabpanel" role="tabpanel"><h4>Health</h4><a href="health.json">Recorded data</a></div>'
+                )
+                (detail.parent / "health.json").write_text("{}")
+                (detail.parent / "report.json").write_text(
+                    json.dumps(
+                        {
+                            "source_bundle": {
+                                "assessment": {
+                                    "advisory_provenance": {"livingproof-health": {"commit": SHA}},
+                                    "advisory_results": {
+                                        "livingproof-health": {
+                                            "advisory": {
+                                                "details_file": {
+                                                    "uri": "health.json",
+                                                    "sha256": hashlib.sha256(b"{}").hexdigest(),
+                                                }
+                                            }
+                                        }
+                                    },
+                                }
+                            }
+                        }
+                    )
                 )
                 check(url, SHA, "1.2.3", reports=True, health_only=True)
                 self.assertEqual(history.read_bytes(), historical_bytes)
+                (detail.parent / "health.json").write_text("tampered")
+                with self.assertRaisesRegex(ValueError, "Recorded data digest"):
+                    check(url, SHA, "1.2.3", reports=True, health_only=True)
+                (detail.parent / "health.json").unlink()
+                with self.assertRaises(OSError):
+                    check(url, SHA, "1.2.3", reports=True, health_only=True)
+                (detail.parent / "health.json").write_text("{}")
                 detail.write_bytes(detail.read_bytes() + historical_bytes)
                 with self.assertRaisesRegex(ValueError, "exactly one evaluator"):
                     check(url, SHA, "1.2.3", reports=True, health_only=True)

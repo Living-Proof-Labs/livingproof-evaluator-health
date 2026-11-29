@@ -24,7 +24,8 @@ The [version and source](version.md) page identifies each build.
 then select a scenario and run to inspect its Health detail and Recorded data.
 These are public deterministic G1 simulator examples, not customer or physical
 robot recordings. Health is the only **declared** evaluator; the pinned Reports
-Action v3.12.5 / Verifier v3.1.5 also displays Scenario through its legacy wrapper.
+Action v4.0.0 / Verifier v4.1.0 displays only Health on fresh runs. Older retained
+reports may still include the legacy Scenario card; those pages are not rewritten.
 Health remains advisory and does not change the report grade.
 
 Publication uses only the successful same-repository main Verify run and attempt

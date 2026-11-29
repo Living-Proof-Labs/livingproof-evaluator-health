@@ -33,6 +33,8 @@ class EvaluatorPanels(HTMLParser):
         self.panels = 0
         self.heading = None
         self.titles = []
+        self.links = []
+        self.link = None
 
     def handle_starttag(self, tag, attributes):
         attrs = dict(attributes)
@@ -44,14 +46,21 @@ class EvaluatorPanels(HTMLParser):
                 if attrs.get("role") != "tabpanel" or self.depth:
                     raise ValueError("Unexpected evaluator panel structure")
                 self.depth = 1
+        if self.depth and tag == "a":
+            self.link = [attrs.get("href"), []]
         if self.depth and tag == "h4":
             self.heading = []
 
     def handle_data(self, data):
+        if self.link is not None:
+            self.link[1].append(data)
         if self.heading is not None:
             self.heading.append(data)
 
     def handle_endtag(self, tag):
+        if tag == "a" and self.link is not None:
+            self.links.append((self.link[0], " ".join("".join(self.link[1]).split())))
+            self.link = None
         if tag == "h4" and self.heading is not None:
             self.titles.append(" ".join("".join(self.heading).split()))
             self.heading = None
@@ -64,6 +73,29 @@ def require_health_only(html):
     panels.feed(html)
     if panels.depth or panels.panels != 1 or panels.titles != ["Health"]:
         raise ValueError("Expected exactly one evaluator panel: Health")
+
+
+def recording_reference(html, report, commit=None):
+    require_health_only(html)
+    panels = EvaluatorPanels()
+    panels.feed(html)
+    assessment = report["source_bundle"]["assessment"]
+    if set(assessment["advisory_results"]) != {"livingproof-health"}:
+        raise ValueError("Expected only Health advisory results")
+    if (
+        commit is not None
+        and assessment["advisory_provenance"]["livingproof-health"]["commit"] != commit
+    ):
+        raise ValueError("Wrong published Health source commit")
+    citation = assessment["advisory_results"]["livingproof-health"]["advisory"]["details_file"]
+    uri, digest = citation["uri"], citation["sha256"]
+    if not re.fullmatch(r"[A-Za-z0-9_-][A-Za-z0-9_.-]*\.json", uri) or not re.fullmatch(
+        r"[0-9a-f]{64}", digest
+    ):
+        raise ValueError("Unsafe or incomplete Recorded data citation")
+    if [link for link in panels.links if link[1] == "Recorded data"] != [(uri, "Recorded data")]:
+        raise ValueError("Missing or mismatched Recorded data link")
+    return uri, digest
 
 
 def check(base, commit, version=None, reports=False, health_only=False):
@@ -123,7 +155,11 @@ def check(base, commit, version=None, reports=False, health_only=False):
             if not html or (path.endswith(detail) and "Health" not in html):
                 raise ValueError("Missing published report content")
             if health_only and path == "reports/" + detail:
-                require_health_only(html)
+                directory = "reports/" + detail.removesuffix("index.html")
+                report = json.loads(fetch(directory + "report.json"))
+                uri, digest = recording_reference(html, report, commit)
+                if hashlib.sha256(fetch(directory + uri)).hexdigest() != digest:
+                    raise ValueError("Published Recorded data digest mismatch")
     print(f"PASS: served manual {commit}; landing, reference, identity and assets")
 
 

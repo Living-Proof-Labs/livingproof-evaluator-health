@@ -174,7 +174,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: python3 tools/docs/reports.py stage artifacts/published-consumer
       - name: Build the public reports section with the released site action
-        uses: Living-Proof-Labs/verification-reports-action/site@41ff7d6f9b5ea9901c51724d1ec995f5e868abc9 # v3.12.5
+        uses: Living-Proof-Labs/verification-reports-action/site@ce268f5892e53b9f7b211bae3745efc2c2daf2bd # v4.0.0
         with:
           runs-dir: artifacts/published-consumer/report
           output-dir: artifacts/reports-site/reports
@@ -266,4 +266,4 @@ jobs:
           PAGE_URL: ${{ needs.deploy.outputs.page-url }}
           RELEASE_COMMIT: ${{ needs.release.outputs.commit }}
           RELEASE_VERSION: ${{ needs.release.outputs.version }}
-        run: python3 tools/docs/smoke.py --url "$PAGE_URL" --commit "$RELEASE_COMMIT" --version "$RELEASE_VERSION" --attempts 6 --reports
+        run: python3 tools/docs/smoke.py --url "$PAGE_URL" --commit "$RELEASE_COMMIT" --version "$RELEASE_VERSION" --attempts 6 --reports --health-only

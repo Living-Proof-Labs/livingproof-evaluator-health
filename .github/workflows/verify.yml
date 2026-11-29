@@ -78,7 +78,7 @@ jobs:
     permissions:
       contents: read
       pull-requests: write
-    uses: Living-Proof-Labs/verification-reports-action/.github/workflows/report.yml@41ff7d6f9b5ea9901c51724d1ec995f5e868abc9 # v3.12.5
+    uses: Living-Proof-Labs/verification-reports-action/.github/workflows/report.yml@ce268f5892e53b9f7b211bae3745efc2c2daf2bd # v4.0.0
     with:
       definitions: tests/consumer/*.toml
       repository: Living-Proof-Labs/livingproof-unitree-g1
@@ -112,7 +112,7 @@ jobs:
       - name: Require this commit's successful Health result and bound recording
         run: task -t Taskfile.runtime.yml consumer:assert
       - name: Build report review artifact with the released site action
-        uses: Living-Proof-Labs/verification-reports-action/site@41ff7d6f9b5ea9901c51724d1ec995f5e868abc9 # v3.12.5
+        uses: Living-Proof-Labs/verification-reports-action/site@ce268f5892e53b9f7b211bae3745efc2c2daf2bd # v4.0.0
         with:
           runs-dir: artifacts/consumer-report
           output-dir: artifacts/consumer-site/reports
@@ -120,6 +120,8 @@ jobs:
           restore-history: 'false'
           upload-artifact: 'true'
           artifact-name: health-reports-preview
+      - name: Require only Health and working recorded data on this new report
+        run: python3 tools/docs/reports.py verify-fresh artifacts/consumer-site/reports "$GITHUB_RUN_ID"
       - name: Summarize consumer proof
         run: echo "Health-only consumer proof passed for $GITHUB_SHA. Download health-consumer-report (30 days); no Pages publication." >> "$GITHUB_STEP_SUMMARY"
   consumer-skip:

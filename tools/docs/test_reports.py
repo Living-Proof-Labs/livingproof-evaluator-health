@@ -104,7 +104,7 @@ class ReportsTests(unittest.TestCase):
         manual.mkdir()
         site.mkdir()
         identity = self.root / "identity.json"
-        identity.write_text(json.dumps(dict(verify_run=12)))
+        identity.write_text(json.dumps(dict(verify_run=12, release_commit="a" * 40)))
         (manual / "index.html").write_text("missing link")
         with self.assertRaisesRegex(ValueError, "link"):
             reports.attach(manual, site, identity)
@@ -117,11 +117,50 @@ class ReportsTests(unittest.TestCase):
             reports.attach(manual, site, identity)
         detail = site / "g1/hallway/runs/12/index.html"
         detail.parent.mkdir(parents=True)
-        detail.write_text("Scenario")
+
+        def fixture(title):
+            detail.write_text(
+                f'<div class="eval-tabpanel" role="tabpanel"><h4>{title}</h4><a href="health.json">Recorded data</a></div>'
+            )
+            (detail.parent / "health.json").write_text("{}")
+            (detail.parent / "report.json").write_text(
+                json.dumps(
+                    {
+                        "source_bundle": {
+                            "assessment": {
+                                "advisory_provenance": {"livingproof-health": {"commit": "a" * 40}},
+                                "advisory_results": {
+                                    "livingproof-health": {
+                                        "advisory": {
+                                            "details_file": {
+                                                "uri": "health.json",
+                                                "sha256": hashlib.sha256(b"{}").hexdigest(),
+                                            }
+                                        }
+                                    }
+                                },
+                            }
+                        }
+                    }
+                )
+            )
+            (detail.parent / "SHA256SUMS").write_text(
+                "".join(
+                    hashlib.sha256(p.read_bytes()).hexdigest() + "  " + p.name + "\n"
+                    for p in detail.parent.iterdir()
+                    if p.name != "SHA256SUMS"
+                )
+            )
+
+        fixture("Scenario")
         with self.assertRaisesRegex(ValueError, "Health"):
             reports.attach(manual, site, identity)
         self.assertFalse((manual / "reports").exists())
-        detail.write_text("Health Recorded data")
+        fixture("Health")
+        (detail.parent / "health.json").write_text("tampered")
+        with self.assertRaisesRegex(ValueError, "digest"):
+            reports.attach(manual, site, identity)
+        fixture("Health")
         reports.attach(manual, site, identity)
         self.assertEqual(
             (manual / "reports/g1/hallway/runs/12/index.html").read_bytes(), detail.read_bytes()
@@ -233,10 +272,41 @@ class HealthOnlyDetailTests(unittest.TestCase):
             with self.subTest(html=html), self.assertRaises(ValueError):
                 smoke.require_health_only(html)
 
+    def test_recorded_data_link_digest_and_source_are_required(self):
+        html = self.panel("Health").replace("</h4>", '</h4><a href="health.json">Recorded data</a>')
+        report = {
+            "source_bundle": {
+                "assessment": {
+                    "advisory_provenance": {"livingproof-health": {"commit": "a" * 40}},
+                    "advisory_results": {
+                        "livingproof-health": {
+                            "advisory": {"details_file": {"uri": "health.json", "sha256": "b" * 64}}
+                        }
+                    },
+                }
+            }
+        }
+        self.assertEqual(
+            smoke.recording_reference(html, report, "a" * 40), ("health.json", "b" * 64)
+        )
+        with self.assertRaisesRegex(ValueError, "source commit"):
+            smoke.recording_reference(html, report, "c" * 40)
+        for changed in (
+            html.replace("Recorded data", "Other"),
+            html.replace('href="health.json"', 'href="other.json"'),
+        ):
+            with self.assertRaisesRegex(ValueError, "Recorded data"):
+                smoke.recording_reference(changed, report)
+        report["source_bundle"]["assessment"]["advisory_results"]["livingproof-health"]["advisory"][
+            "details_file"
+        ]["uri"] = "../health.json"
+        with self.assertRaisesRegex(ValueError, "Unsafe"):
+            smoke.recording_reference(html, report)
+
     def test_opt_in_requires_bound_reports(self):
         with self.assertRaisesRegex(ValueError, "release-bound"):
             smoke.check("https://example.invalid", "a" * 40, health_only=True)
 
-    def test_current_workflow_does_not_enable_future_assertion(self):
+    def test_current_workflow_enables_exact_fresh_assertion(self):
         root = Path(__file__).resolve().parents[2]
-        self.assertNotIn("--health-only", (root / ".github/workflows/docs.yml").read_text())
+        self.assertIn("--health-only", (root / ".github/workflows/docs.yml").read_text())
