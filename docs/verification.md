@@ -29,7 +29,7 @@ source arguments in the user command; it does not replace checks for each future
 release.
 
 The candidate is clean-installed from its built wheel into a separate environment
-with that upstream wheel. The actual immutable evaluator release installation
+with the registry baseline, Health 1.5.9 and Common 1.0.56. The actual immutable evaluator release installation
 and fixture replay remain a post-review/post-merge gate; a draft PR cannot prove
 that future release. No coverage percentage or hardware claim is made.
 

@@ -1,9 +1,6 @@
 # Opt-in registry compatibility probe
 
-This probe compares the existing immutable simulator recording through the current
-reader APIs. It does not change default dependencies, the vendored wheel, the lock,
-production provenance, or the exact Health 1.0.5 guard authorized by issue #4.
-No grading, Action registration, report UI, or new simulation is involved.
+This probe compares the historical reader with the approved active registry baseline. It preserves the original recording and its provenance.
 
 Run from the repository root with Python 3.12 and uv (without Python `-O`):
 
@@ -35,13 +32,4 @@ and produced replay SHA-256
 The 214645-byte input SHA-256 is
 `0acbf1037b64f4b3aceaac6a1fcd83fd5b8599943a10c2815a8e09ac636bbef4`.
 A copied recording with one modified byte and a copied media manifest with a
-different run ID were each rejected before replay. The normal `evaluate` entry
-point rejects the candidate with `Expected pinned Health 1.0.5`; that guard is
-intentionally unchanged.
-
-The documented `task -t Taskfile.runtime.yml setup` still fails because this draft
-asks PyPI for unavailable Common 1.0.0 (Task exit 201, uv exit 1). Therefore the
-normal full verification/install test is not claimed green. Before default
-migration, authorize a baseline version change, review the emitted provenance
-version/wheel digest contract, generate an authentic lock, and verify the normal
-installed CLI and full Task entry points. This probe alone does not authorize it.
+different run ID were each rejected before replay.

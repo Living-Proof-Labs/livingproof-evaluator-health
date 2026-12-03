@@ -62,7 +62,6 @@ class IdentityTest(unittest.TestCase):
             for file in ("pyproject.toml", "README.md", "LICENSE"):
                 shutil.copy(file, root / file)
             shutil.copytree("src", root / "src", ignore=shutil.ignore_patterns("__pycache__"))
-            shutil.copytree("vendor", root / "vendor")
 
             def run(*args, **kwargs):
                 return subprocess.check_output(
@@ -98,7 +97,6 @@ class IdentityTest(unittest.TestCase):
                 "--python",
                 python,
                 str(wheel),
-                str(root / "vendor/livingproof_health-1.0.5-py3-none-any.whl"),
             )
             self.assertEqual(
                 run(python, "-m", "livingproof_evaluator_health", "--version"),

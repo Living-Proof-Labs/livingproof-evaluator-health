@@ -11,10 +11,6 @@ import sys
 import tempfile
 
 ROOT = Path(__file__).resolve().parents[1]
-WHEEL = ROOT / "vendor/livingproof_health-1.0.5-py3-none-any.whl"
-assert hashlib.sha256(WHEEL.read_bytes()).hexdigest() == (
-    "d1ce13c2b68e31855ac81a83b478f174182bf0ab4894d917b7e0dd406ba2857c"
-)
 
 
 def run(*args, cwd=ROOT):
@@ -27,7 +23,7 @@ with tempfile.TemporaryDirectory(prefix="health-install-") as directory:
     run("uv", "venv", "--python", sys.executable, str(root / "env"))
     python = str(root / "env/bin/python")
     wheel = next((root / "dist").glob("*.whl"))
-    run("uv", "pip", "install", "--python", python, str(wheel), str(WHEEL), cwd=root)
+    run("uv", "pip", "install", "--python", python, str(wheel), cwd=root)
     cli = (python, "-m", "livingproof_evaluator_health")
     installed = run(*cli, "--version", cwd=root)
     assert installed == run(sys.executable, "-m", "livingproof_evaluator_health", "--version")
