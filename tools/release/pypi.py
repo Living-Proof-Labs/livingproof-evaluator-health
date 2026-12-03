@@ -1,0 +1,328 @@
+# SPDX-License-Identifier: Apache-2.0
+"""Build/test the GitHub release pair, or authenticate and stage that same pair for PyPI."""
+
+import argparse
+from email.parser import BytesParser
+import hashlib
+import json
+import os
+import re
+import shutil
+import subprocess
+import sys
+import tarfile
+import tempfile
+from pathlib import Path
+from zipfile import ZipFile
+
+ROOT = Path(__file__).resolve().parents[2]
+REPO = "Living-Proof-Labs/livingproof-evaluator-health"
+PROJECT = "livingproof-evaluator-health"
+MODULE = "livingproof_evaluator_health"
+TAG_RE = r"v(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)"
+SHA_RE = r"[0-9a-f]{40}"
+ID_RE = r"[1-9][0-9]*"
+TIME_RE = r"\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ"
+
+
+def require(condition, message):
+    if not condition:
+        raise ValueError(message)
+
+
+def run(*args, cwd=ROOT):
+    return subprocess.check_output(args, cwd=cwd, text=True).strip()
+
+
+def names(tag):
+    require(re.fullmatch(TAG_RE, tag) and tag != "v0.0.0", "expected a stable release tag")
+    version = tag[1:]
+    return (f"{MODULE}-{version}-py3-none-any.whl", f"{MODULE}-{version}.tar.gz")
+
+
+def checksums(directory, filenames):
+    return "".join(
+        f"{hashlib.sha256((directory / name).read_bytes()).hexdigest()}  {name}\n"
+        for name in filenames
+    )
+
+
+def verify_pair(directory, tag, manifest=False):
+    filenames = names(tag)
+    expected = set(filenames) | ({"SHA256SUMS"} if manifest else set())
+    require({file.name for file in directory.iterdir()} == expected, "wrong release asset set")
+    for path in directory.iterdir():
+        require(path.is_file() and not path.is_symlink(), f"asset is not a regular file: {path}")
+    return checksums(directory, filenames)
+
+
+def verify_metadata(directory, tag):
+    wheel, sdist = names(tag)
+    version = tag[1:]
+    root = f"{MODULE}-{version}"
+    with ZipFile(directory / wheel) as archive:
+        wheel_metadata = archive.read(f"{root}.dist-info/METADATA")
+    with tarfile.open(directory / sdist, "r:gz") as archive:
+        require(
+            not any(name.endswith(".whl") for name in archive.getnames()),
+            "source distribution must not contain vendored wheels",
+        )
+        member = archive.extractfile(f"{root}/PKG-INFO")
+        require(member is not None, "source distribution is missing package metadata")
+        with member:
+            source_metadata = member.read()
+    for raw in (wheel_metadata, source_metadata):
+        metadata = BytesParser().parsebytes(raw)
+        require(
+            metadata["Name"] == PROJECT and metadata["Version"] == version,
+            "package metadata does not match the release",
+        )
+        require(
+            all(
+                "@" not in requirement.partition(";")[0]
+                for requirement in metadata.get_all("Requires-Dist", [])
+            ),
+            "release package declares a direct URL dependency; merge the registry baseline first",
+        )
+
+
+def smoke(directory, tag):
+    for filename in names(tag):
+        with tempfile.TemporaryDirectory(prefix="health-release-") as working:
+            root = Path(working)
+            run(
+                "uv", "--no-config", "venv", "--python", sys.executable, str(root / "env"), cwd=root
+            )
+            python = str(root / "env/bin/python")
+            run(
+                "uv",
+                "--no-config",
+                "pip",
+                "install",
+                "--python",
+                python,
+                "--index-url",
+                "https://pypi.org/simple",
+                str(directory / filename),
+                cwd=root,
+            )
+            run("uv", "--no-config", "pip", "check", "--python", python, cwd=root)
+            cli = (python, "-m", MODULE)
+            require(run(*cli, "--version", cwd=root) == f"{PROJECT} {tag[1:]}", "wrong CLI version")
+            require("--evidence" in run(*cli, "--help", cwd=root), "missing per-trial CLI")
+            fixture = ROOT / "tests/fixtures/original-recording"
+            run(
+                *cli,
+                "--evidence",
+                str(fixture / "evidence"),
+                "--media",
+                str(fixture / "media"),
+                "--trial",
+                "1",
+                "--output",
+                "health.json",
+                cwd=root,
+            )
+            result = json.loads((root / "health.json").read_bytes())
+            require(result["simulator"]["sample_count"] == 614, "wrong recording sample count")
+            require(
+                result["simulator"]["minimum_recorded_base_height_by_frame"]
+                == {"world": {"height_m": 0.74637, "time_ns": "4440000000"}},
+                "wrong recorded minimum base height",
+            )
+            require(
+                result["robot"]["status"] == "robot stream not declared by this media version",
+                "simulator-only recording gained a robot stream",
+            )
+            fixture = ROOT / "tests/fixtures/height-criterion"
+            run(
+                *cli,
+                str(fixture / "manifest.json"),
+                "--media",
+                str(fixture / "mcap"),
+                "--out",
+                "advisory/result.json",
+                cwd=root,
+            )
+            advisory = json.loads((root / "advisory/result.json").read_bytes())["advisory"]
+            require("574 matching samples" in advisory["details"], "wrong advisory recording")
+            print(f"Verified clean {tag} install and both Health CLI paths: {filename}", flush=True)
+
+
+def package(tag, directory):
+    verify_names = names(tag)
+    require(
+        run("git", "rev-parse", "HEAD") == run("git", "rev-parse", f"refs/tags/{tag}^{{commit}}"),
+        "package checkout must be the exact tagged release",
+    )
+    require(not directory.exists(), "release output directory must not exist")
+    run("uv", "--no-config", "build", "--no-create-gitignore", "--out-dir", str(directory))
+    manifest = verify_pair(directory, tag)
+    verify_metadata(directory, tag)
+    smoke(directory, tag)
+    require(
+        checksums(directory, verify_names) == manifest, "asset bytes changed during verification"
+    )
+    (directory / "SHA256SUMS").write_text(manifest, encoding="ascii")
+
+
+def api(path):
+    return json.loads(run("gh", "api", f"repos/{REPO}" + (f"/{path}" if path else "")))
+
+
+def authenticate(tag, source, run_id, run_attempt, repo_id):
+    names(tag)
+    require(re.fullmatch(SHA_RE, source), "expected an exact release source commit")
+    require(
+        all(re.fullmatch(ID_RE, value) for value in (run_id, run_attempt, repo_id)),
+        "invalid run, attempt or repository ID",
+    )
+    repository, branch = api(""), api("branches/main")
+    require(
+        repository.get("full_name") == REPO
+        and str(repository.get("id")) == repo_id
+        and repository.get("private") is False
+        and repository.get("visibility") == "public"
+        and repository.get("fork") is False
+        and repository.get("default_branch") == "main",
+        "not the same public source repository",
+    )
+    require(branch.get("protected") is True, "main is not protected")
+    attempt_path = f"actions/runs/{run_id}/attempts/{run_attempt}"
+    source_run = api(attempt_path)
+    require(
+        str(source_run.get("id")) == run_id
+        and str(source_run.get("run_attempt")) == run_attempt
+        and source_run.get("path") == ".github/workflows/docs.yml"
+        and source_run.get("event") == "workflow_run"
+        and source_run.get("head_branch") == "main"
+        and source_run.get("head_sha") == source
+        and str(source_run.get("head_repository", {}).get("id")) == repo_id
+        and source_run.get("head_repository", {}).get("full_name") == REPO,
+        "dispatch is not from the canonical release workflow",
+    )
+    match = re.fullmatch(
+        rf"Release ({SHA_RE}) from Verify ({ID_RE}) attempt ({ID_RE})",
+        source_run.get("display_title", ""),
+    )
+    require(
+        match and match[1] == source, "release workflow did not record its exact Verify attempt"
+    )
+    verify_id, verify_attempt = match[2], match[3]
+    verified = api(f"actions/runs/{verify_id}/attempts/{verify_attempt}")
+    require(
+        str(verified.get("id")) == verify_id
+        and str(verified.get("run_attempt")) == verify_attempt
+        and verified.get("path") == ".github/workflows/verify.yml"
+        and verified.get("event") == "push"
+        and verified.get("head_branch") == "main"
+        and verified.get("head_sha") == source
+        and str(verified.get("head_repository", {}).get("id")) == repo_id
+        and verified.get("head_repository", {}).get("full_name") == REPO
+        and verified.get("status") == "completed"
+        and verified.get("conclusion") == "success",
+        "exact source Verify attempt did not succeed",
+    )
+    release = api(f"releases/tags/{tag}")
+    published = release.get("published_at", "")
+    require(
+        release.get("tag_name") == tag
+        and release.get("immutable") is True
+        and release.get("draft") is False
+        and release.get("prerelease") is False
+        and isinstance(published, str)
+        and re.fullmatch(TIME_RE, published),
+        "expected a public immutable GitHub release",
+    )
+    jobs = api(f"{attempt_path}/jobs?per_page=100")
+    require(jobs["total_count"] == len(jobs["jobs"]), "incomplete release jobs list")
+    assembly = [
+        job
+        for job in jobs["jobs"]
+        if job.get("name") == "Assemble and publish Health release"
+        and str(job.get("run_id")) == run_id
+        and str(job.get("run_attempt")) == run_attempt
+        and job.get("head_sha") == source
+        and job.get("status") == "completed"
+        and job.get("conclusion") == "success"
+        and all(
+            isinstance(job.get(key), str) and re.fullmatch(TIME_RE, job[key])
+            for key in ("started_at", "completed_at")
+        )
+        and job["started_at"] <= published <= job["completed_at"]
+    ]
+    require(len(assembly) == 1, "release was not published by an exact successful assembly attempt")
+    return release["assets"]
+
+
+def verify_assets(directory, tag, assets):
+    manifest = verify_pair(directory, tag, manifest=True)
+    filenames = (*names(tag), "SHA256SUMS")
+    require(sorted(asset["name"] for asset in assets) == sorted(filenames), "wrong GitHub assets")
+    for asset in assets:
+        local_digest = hashlib.sha256((directory / asset["name"]).read_bytes()).hexdigest()
+        require(
+            asset.get("state") == "uploaded" and asset.get("digest") == f"sha256:{local_digest}",
+            f"asset differs from immutable GitHub release: {asset['name']}",
+        )
+    require(
+        (directory / "SHA256SUMS").read_bytes() == manifest.encode("ascii"),
+        "release checksum manifest does not match its distributions",
+    )
+    return manifest
+
+
+def prepare(tag, source, run_id, run_attempt, directory):
+    assets = authenticate(tag, source, run_id, run_attempt, os.environ["GITHUB_REPOSITORY_ID"])
+    require(
+        run("git", "rev-parse", f"refs/tags/{tag}^{{commit}}") == source,
+        "release tag does not match source",
+    )
+    run("git", "merge-base", "--is-ancestor", source, os.environ["GITHUB_SHA"])
+    # A historical release must not become eligible merely because a later receiver exists.
+    run("git", "cat-file", "-e", f"{source}:.github/workflows/publish-pypi.yml")
+    with tempfile.TemporaryDirectory(prefix="health-release-download-") as working:
+        original = Path(working)
+        run(
+            "gh",
+            "release",
+            "download",
+            tag,
+            "--repo",
+            REPO,
+            "--dir",
+            working,
+            *(arg for name in (*names(tag), "SHA256SUMS") for arg in ("--pattern", name)),
+        )
+        manifest = verify_assets(original, tag, assets)
+        directory.mkdir()
+        for name in names(tag):
+            shutil.copyfile(original / name, directory / name)
+        os.environ.pop("GH_TOKEN", None)
+        verify_metadata(directory, tag)
+        smoke(directory, tag)
+        require(verify_pair(directory, tag) == manifest, "asset bytes changed during preparation")
+    with Path(os.environ["GITHUB_OUTPUT"]).open("a") as output:
+        output.write(f"checksums<<PACKAGE_SHA256SUMS\n{manifest}PACKAGE_SHA256SUMS\n")
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("tag")
+    parser.add_argument("directory", type=Path)
+    commands = parser.add_subparsers(dest="command", required=True)
+    commands.add_parser("package", help="build and test one exact tagged release")
+    receiver = commands.add_parser("prepare", help="authenticate and stage original release bytes")
+    receiver.add_argument("source")
+    receiver.add_argument("run_id")
+    receiver.add_argument("run_attempt")
+    # Common values precede the operation; only preparation needs extra provenance.
+    args = parser.parse_args()
+    if args.command == "package":
+        package(args.tag, args.directory.resolve())
+    else:
+        prepare(args.tag, args.source, args.run_id, args.run_attempt, args.directory.resolve())
+
+
+if __name__ == "__main__":
+    main()

@@ -130,7 +130,7 @@ class ReportsTests(unittest.TestCase):
         docs = yaml.safe_load((root / ".github/workflows/docs.yml").read_text())
         production = docs["jobs"]["production"]
         self.assertEqual(production["permissions"], {"contents": "read", "actions": "read"})
-        self.assertIn("needs.release.outputs.published == 'true'", production["if"])
+        self.assertIn("needs.assemble.result == 'success'", production["if"])
         self.assertIn("workflow_run", production["if"])
         steps = production["steps"]
         stage = next(i for i, s in enumerate(steps) if "reports.py stage" in s.get("run", ""))

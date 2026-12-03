@@ -1,5 +1,9 @@
 # SPDX-License-Identifier: Apache-2.0
 name: Documentation
+run-name: >-
+  ${{ github.event_name == 'workflow_run' &&
+    format('Release {0} from Verify {1} attempt {2}', github.event.workflow_run.head_sha,
+      github.event.workflow_run.id, github.event.workflow_run.run_attempt) || 'Documentation' }}
 on:
   pull_request:
   merge_group:
@@ -90,13 +94,105 @@ jobs:
         run: python3 tools/docs/release_gate.py
   release:
     needs: release-ready
-    if: ${{ !cancelled() && needs.release-ready.result == 'success' && github.event_name == 'workflow_run' && github.ref == 'refs/heads/main' }}
+    if: ${{ !cancelled() && needs.release-ready.result == 'success' && github.event_name == 'workflow_run' && github.ref == 'refs/heads/main' && github.ref_protected }}
     permissions:
       contents: write
     uses: Living-Proof-Labs/collaboration-guidelines/.github/workflows/semantic-release.yml@v9.9.12
-  production:
+    with:
+      draft-release: true
+  package:
     needs: release
-    if: ${{ !cancelled() && needs.release.result == 'success' && needs.release.outputs.published == 'true' && github.event_name == 'workflow_run' && github.ref == 'refs/heads/main' }}
+    if: >-
+      !cancelled() && needs.release.result == 'success' && needs.release.outputs.draft-created == 'true' &&
+      github.ref == 'refs/heads/main' && github.ref_protected && github.event_name == 'workflow_run' &&
+      needs.release.outputs.commit == github.sha && needs.release.outputs.version != '' &&
+      needs.release.outputs.git-tag == format('v{0}', needs.release.outputs.version)
+    # Same documented native fallback as Verify; the development image is tracked separately (#1).
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    outputs:
+      artifact-id: ${{ steps.packages.outputs.artifact-id }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          ref: ${{ needs.release.outputs.git-tag }}
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@d4b2f3b6ecc6e67c4457f6d3e41ec42d3d0fcb86 # v5.4.2
+        with:
+          version: "0.12.23"
+          python-version: "3.12.14"
+      - name: Build and clean-install both exact release distributions
+        env:
+          TAG: ${{ needs.release.outputs.git-tag }}
+        run: |
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          python3 tools/release/pypi.py "$TAG" dist package
+      - name: Retain the tested distributions and their checksums
+        id: packages
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: health-release-packages-${{ github.run_attempt }}
+          path: dist/
+          retention-days: 30
+          if-no-files-found: error
+  assemble:
+    name: Assemble and publish Health release
+    needs: [release, package]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          artifact-ids: ${{ needs.package.outputs.artifact-id }}
+          path: dist/
+          merge-multiple: true
+      - name: Verify the transferred release pair
+        working-directory: dist
+        run: sha256sum --check --strict SHA256SUMS
+      - name: Publish the immutable release and verify anonymous downloads
+        uses: Living-Proof-Labs/collaboration-guidelines/.github/actions/publish-draft-release@75fd9fa12193002657426e4dcd61611e1efa41f5 # v9.15.0
+        with:
+          tag: ${{ needs.release.outputs.git-tag }}
+          asset-policy: strict
+          assets: |
+            dist/*.whl
+            dist/*.tar.gz
+            dist/SHA256SUMS
+  queue-pypi:
+    needs: [release, assemble]
+    if: >-
+      github.repository == 'Living-Proof-Labs/livingproof-evaluator-health' &&
+      github.ref == 'refs/heads/main' && github.ref_protected &&
+      github.event_name == 'workflow_run' && github.event.action == 'completed' &&
+      github.event.workflow_run.path == '.github/workflows/verify.yml' &&
+      github.event.workflow_run.event == 'push' && github.event.workflow_run.conclusion == 'success' &&
+      github.event.workflow_run.head_branch == 'main' &&
+      github.event.workflow_run.head_repository.full_name == github.repository &&
+      github.event.workflow_run.head_sha == needs.release.outputs.commit &&
+      needs.assemble.result == 'success'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    continue-on-error: true
+    permissions:
+      actions: write
+      contents: read
+    concurrency:
+      group: queue-pypi-${{ needs.release.outputs.git-tag }}
+      cancel-in-progress: false
+    steps:
+      - uses: Living-Proof-Labs/collaboration-guidelines/.github/actions/dispatch-pypi@8fcc5d80015e27a71d4ee29740a8efc5fcddb09b # v9.17.0
+        with:
+          tag: ${{ needs.release.outputs.git-tag }}
+          source-sha: ${{ needs.release.outputs.commit }}
+          source-event: verify-attempt
+  production:
+    needs: [release, assemble]
+    if: ${{ !cancelled() && needs.assemble.result == 'success' && github.event_name == 'workflow_run' && github.ref == 'refs/heads/main' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     permissions:
@@ -189,7 +285,7 @@ jobs:
           path: artifacts/site
   deploy:
     needs: [release, production]
-    if: ${{ !cancelled() && needs.production.result == 'success' && needs.release.outputs.published == 'true' && github.event_name == 'workflow_run' && github.ref == 'refs/heads/main' }}
+    if: ${{ !cancelled() && needs.production.result == 'success' && github.event_name == 'workflow_run' && github.ref == 'refs/heads/main' }}
     outputs:
       page-url: ${{ steps.deployment.outputs.page_url }}
     runs-on: ubuntu-24.04
@@ -251,7 +347,7 @@ jobs:
   smoke:
     name: Published documentation smoke
     needs: [release, deploy]
-    if: ${{ !cancelled() && needs.deploy.result == 'success' && needs.release.outputs.published == 'true' }}
+    if: ${{ !cancelled() && needs.deploy.result == 'success' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions:
