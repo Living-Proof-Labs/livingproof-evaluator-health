@@ -76,6 +76,52 @@ class PublicationTest(unittest.TestCase):
             self.assertEqual(w["on"]["merge_group"]["types"], ["checks_requested"])
             self.assertEqual(w["jobs"][job]["name"], name)
 
+    def test_main_assembly_and_dispatch_do_not_inherit_skipped_pr_candidate(self):
+        workflow = yaml.load(Path(".github/workflows/docs.yml").read_text(), Loader=yaml.BaseLoader)
+        jobs = workflow["jobs"]
+        self.assertIn("github.event_name == 'pull_request'", jobs["candidate"]["if"])
+        self.assertNotIn("workflow_dispatch", workflow["on"])
+        for job, required in {
+            "assemble": {
+                "needs.release.result == 'success'",
+                "needs.package.result == 'success'",
+                "needs.release.outputs.draft-created == 'true'",
+                "needs.release.outputs.version != ''",
+                "needs.release.outputs.git-tag == format('v{0}', needs.release.outputs.version)",
+                "needs.package.outputs.artifact-id != ''",
+            },
+            "queue-pypi": {
+                "needs.release.result == 'success'",
+                "needs.assemble.result == 'success'",
+            },
+        }.items():
+            with self.subTest(job=job):
+                condition = jobs[job]["if"]
+                self.assertNotIn("||", condition)
+                self.assertNotIn("success()", condition)
+                # !cancelled() suppresses the implicit success() check over skipped ancestors.
+                # Every event/identity/prerequisite gate must remain a required conjunct.
+                self.assertLessEqual(
+                    required
+                    | {
+                        "!cancelled()",
+                        "github.repository == 'Living-Proof-Labs/livingproof-evaluator-health'",
+                        "github.ref == 'refs/heads/main'",
+                        "github.ref_protected",
+                        "github.event_name == 'workflow_run'",
+                        "github.event.action == 'completed'",
+                        "github.event.workflow_run.path == '.github/workflows/verify.yml'",
+                        "github.event.workflow_run.event == 'push'",
+                        "github.event.workflow_run.conclusion == 'success'",
+                        "github.event.workflow_run.head_branch == 'main'",
+                        "github.event.workflow_run.head_repository.full_name == github.repository",
+                        "github.event.workflow_run.head_repository.id == github.event.repository.id",
+                        "github.event.workflow_run.head_sha == github.sha",
+                        "needs.release.outputs.commit == github.sha",
+                    },
+                    set(condition.split(" && ")),
+                )
+
     def test_candidate_failure_is_not_a_skipped_required_check(self):
         workflow = yaml.load(Path(".github/workflows/docs.yml").read_text(), Loader=yaml.BaseLoader)
         build = workflow["jobs"]["build"]

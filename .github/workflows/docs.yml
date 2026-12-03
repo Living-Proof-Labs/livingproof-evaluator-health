@@ -141,6 +141,24 @@ jobs:
   assemble:
     name: Assemble and publish Health release
     needs: [release, package]
+    # candidate is intentionally skipped on main; do not inherit success() across that ancestor.
+    if: >-
+      !cancelled() &&
+      github.repository == 'Living-Proof-Labs/livingproof-evaluator-health' &&
+      github.ref == 'refs/heads/main' && github.ref_protected &&
+      github.event_name == 'workflow_run' && github.event.action == 'completed' &&
+      github.event.workflow_run.path == '.github/workflows/verify.yml' &&
+      github.event.workflow_run.event == 'push' && github.event.workflow_run.conclusion == 'success' &&
+      github.event.workflow_run.head_branch == 'main' &&
+      github.event.workflow_run.head_repository.full_name == github.repository &&
+      github.event.workflow_run.head_repository.id == github.event.repository.id &&
+      github.event.workflow_run.head_sha == github.sha &&
+      needs.release.result == 'success' && needs.package.result == 'success' &&
+      needs.release.outputs.draft-created == 'true' &&
+      needs.release.outputs.version != '' &&
+      needs.release.outputs.git-tag == format('v{0}', needs.release.outputs.version) &&
+      needs.release.outputs.commit == github.sha &&
+      needs.package.outputs.artifact-id != ''
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     permissions:
@@ -166,6 +184,7 @@ jobs:
   queue-pypi:
     needs: [release, assemble]
     if: >-
+      !cancelled() &&
       github.repository == 'Living-Proof-Labs/livingproof-evaluator-health' &&
       github.ref == 'refs/heads/main' && github.ref_protected &&
       github.event_name == 'workflow_run' && github.event.action == 'completed' &&
@@ -173,8 +192,10 @@ jobs:
       github.event.workflow_run.event == 'push' && github.event.workflow_run.conclusion == 'success' &&
       github.event.workflow_run.head_branch == 'main' &&
       github.event.workflow_run.head_repository.full_name == github.repository &&
-      github.event.workflow_run.head_sha == needs.release.outputs.commit &&
-      needs.assemble.result == 'success'
+      github.event.workflow_run.head_repository.id == github.event.repository.id &&
+      github.event.workflow_run.head_sha == github.sha &&
+      needs.release.outputs.commit == github.sha &&
+      needs.release.result == 'success' && needs.assemble.result == 'success'
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     continue-on-error: true
