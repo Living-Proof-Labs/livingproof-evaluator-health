@@ -5,6 +5,7 @@ import hashlib
 import json
 from pathlib import Path
 import shutil
+import tomllib
 
 import pytest
 from mcap.writer import Writer
@@ -79,7 +80,11 @@ def test_original_is_deterministic_through_cli(tmp_path, recording):
         sim["source"]["sha256"]
         == "0acbf1037b64f4b3aceaac6a1fcd83fd5b8599943a10c2815a8e09ac636bbef4"
     )
-    assert doc["health_version"] == "1.0.5"
+    assert doc["health_version"] == "1.5.9"
+    lock = tomllib.loads((Path(__file__).parents[1] / "uv.lock").read_text())
+    (health,) = (pkg for pkg in lock["package"] if pkg["name"] == "livingproof-health")
+    assert health["version"] == doc["health_version"]
+    assert [entry["hash"] for entry in health["wheels"]] == ["sha256:" + doc["health_wheel_sha256"]]
     assert doc["robot"]["status"] == "robot stream not declared by this media version"
     assert "healthy" not in (tmp_path / "health.json").read_text()
     refused = invoke(tmp_path, recording)

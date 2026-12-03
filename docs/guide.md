@@ -120,18 +120,17 @@ requires verification of its own immutable tag/commit and installed stable versi
 ## Install a locally built candidate wheel
 
 For development, `uv build --wheel` writes the candidate evaluator wheel in `dist/`.
-Unlike the Git source install, this wheel needs the explicit upstream Health wheel.
+The candidate resolves Health 1.5.9 and Common 1.0.56 from PyPI.
 Use a separate environment and replace `VERSION` below with the built filename:
 
 ```sh
 uv venv --python 3.12.14 .candidate-env
 uv pip install --python .candidate-env/bin/python \
-  ./vendor/livingproof_health-1.0.5-py3-none-any.whl ./dist/livingproof_evaluator_health-VERSION-py3-none-any.whl
+  ./dist/livingproof_evaluator_health-VERSION-py3-none-any.whl
 .candidate-env/bin/python -m livingproof_evaluator_health --version
 ```
 
-The unchanged upstream Health v1.0.5 wheel is checked against SHA-256
-`d1ce13c2b68e31855ac81a83b478f174182bf0ab4894d917b7e0dd406ba2857c`.
+The emitted Health version and wheel digest identify the active registry baseline.
 A candidate install does not prove a future immutable evaluator release.
 
 The tooling image supplies Python 3.12.14, uv 0.12.23 and Task 3.54.0. Dependencies
