@@ -173,6 +173,30 @@ with tempfile.TemporaryDirectory(prefix="health-install-") as directory:
     assert "No robot health telemetry" in advisory["details"]
     current_replay = json.loads((advisory_output.parent / "health.json").read_text())
     assert current_replay["trials"][0]["simulator"]["sample_count"] == 574
+    # The opt-in graded executable must generate its recording in this same
+    # clean installation, not copy an earlier advisory run's output.
+    graded_output = root / "graded"
+    run(
+        python,
+        "-m",
+        "livingproof_evaluator_health.grading",
+        str(current / "manifest.json"),
+        "--media",
+        str(current / "mcap"),
+        "--out",
+        str(graded_output),
+        cwd=root,
+    )
+    graded = json.loads((graded_output / "trial-01.json").read_bytes())
+    generated = (graded_output / "health.json").read_bytes()
+    assert generated == (advisory_output.parent / "health.json").read_bytes()
+    assert graded["evaluator"]["id"] == "livingproof-health"
+    assert graded["evaluator"]["kind"] == "scenario"
+    assert graded["scenario"]["steps"][0]["verdict"] == "PASS"
+    assert "Wiring-only" in graded["scenario"]["steps"][0]["summary"]
+    assert [i for i in graded["inputs"] if i["role"] == "recording"] == [
+        {"role": "recording", "uri": "health.json", "sha256": hashlib.sha256(generated).hexdigest()}
+    ]
     summary = {
         "installed": installed,
         "health_version": result["health_version"],
@@ -193,6 +217,8 @@ with tempfile.TemporaryDirectory(prefix="health-install-") as directory:
         "hosted_stock_sample_count": 574,
         "hosted_stock_minimum_height_m": 0.74814,
         "hosted_stock_minimum_time_ns": "8460000000",
+        "graded_recording_generated_and_cited": True,
+        "graded_recording_matches_advisory": True,
         "scope": "candidate clean install; not a released artifact",
     }
     (ROOT / "artifacts").mkdir(exist_ok=True)

@@ -2,7 +2,7 @@
 
 After CLI verification succeeds on a protected `main` push or a trusted
 same-repository PR, Verify calls Reports
-Action v3.12.5 at `41ff7d6f9b5ea9901c51724d1ec995f5e868abc9` and then checks its
+Action v4.0.0 at `ce268f5892e53b9f7b211bae3745efc2c2daf2bd` and then checks its
 uploaded report. Download `health-consumer-report` from that run (30 days) and
 open its `report.html`, or download `health-reports-preview` for the shared site
 view. These Verify artifacts never deploy to Pages. After an immutable release,
@@ -18,7 +18,7 @@ inputs the Action defaults to testing the caller repository as a robot; the
 definition alone does not select the robot checkout. Fixture execution cannot exercise the evaluator loader,
 so this stage records one real pinned G1 simulation with MCAP.
 
-The released Verifier v3.1.5 loader installs the full Git commit and records its
+The released Verifier v4.1.0 loader installs the full Git commit and records its
 installed version, descriptor digest, exit code and outcome. The read-only
 assertion checks the declaration, successful exact-commit provenance, sole
 Health advisory result, absence of Run Integrity results, and digest-bound
@@ -26,9 +26,9 @@ recording and original evidence. It verifies every final file against the collec
 `SHA256SUMS`, then maps the known original artifact-relative input names to the
 collector’s `evidence/` and `evidence/mcap/` layout without changing their digests.
 Unknown mappings, missing files, symlinks and unlisted files refuse the proof.
-Health is the only **declared** evaluator. Pinned Verifier v3.1.5 still
-evaluates Scenario through its legacy wrapper; this is not a claim that Health
-is the sole evaluator process. Those standard report sections are not removed.
+Health is the only **declared** evaluator. Pinned Verifier v4.1.0 does not run an undeclared Scenario evaluator. Fresh
+report pages must contain exactly one Health evaluator panel and a working,
+digest-bound Recorded data link. Historical pages retain their original cards.
 
 ## Security boundary
 
@@ -48,7 +48,7 @@ artifact assertion requires the exact corresponding immutable source revision.
 No Reports Action version bump is needed for each Health commit.
 
 `comment` is requested only on PRs. There is a released upstream limitation:
-Verifier v3.1.5 `scenario.yml` permits its comment job only when the robot
+Verifier v4.1.0 `scenario.yml` permits its comment job only when the robot
 repository equals the caller (or is unspecified). G1 differs from Health, so
 this standard call cannot currently post the report comment. If that job were
 eligible, its destination is `github.repository` and the caller PR number, not

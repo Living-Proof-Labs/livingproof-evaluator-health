@@ -14,9 +14,10 @@ import sys
 import zipfile
 
 import release_gate
+import smoke
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from assert_consumer import verify as verify_consumer  # noqa: E402
+from assert_consumer import verify as verify_consumer, bound_file, verify_manifest  # noqa: E402
 
 REPOSITORY = "Living-Proof-Labs/livingproof-evaluator-health"
 REPORT_URL = "https://docs.livingprooflabs.com/livingproof-evaluator-health/reports/"
@@ -148,6 +149,18 @@ def stage(target):
     print(json.dumps(identity, indent=2))
 
 
+def verify_fresh(reports, run, commit=None):
+    require(str(run).isdigit() and int(run) > 0, "invalid current run")
+    details = list(reports.glob(f"*/*/runs/{run}/index.html"))
+    require(len(details) == 1, "missing or ambiguous report detail")
+    detail = details[0]
+    verify_manifest(detail.parent)
+    report = json.loads((detail.parent / "report.json").read_bytes())
+    uri, digest = smoke.recording_reference(detail.read_text(), report, commit)
+    bound_file(detail.parent, uri, digest)
+    return detail
+
+
 def attach(manual, reports, identity):
     require((manual / "index.html").is_file(), "missing manual")
     require(REPORT_URL in (manual / "index.html").read_text(), "missing manual report link")
@@ -156,9 +169,7 @@ def attach(manual, reports, identity):
         "missing reports index",
     )
     publication = json.loads(identity.read_bytes())
-    details = list(reports.glob(f"*/*/runs/{publication['verify_run']}/index.html"))
-    require(len(details) == 1, "missing or ambiguous report detail")
-    require("Health" in details[0].read_text(), "missing Health report content")
+    details = [verify_fresh(reports, publication["verify_run"], publication["release_commit"])]
     require(not any(p.is_symlink() for p in reports.rglob("*")), "unsafe reports tree")
     target = manual / "reports"
     require(not target.exists(), "manual already contains reports")
@@ -173,6 +184,9 @@ def main():
     sub = parser.add_subparsers(dest="command", required=True)
     fetch = sub.add_parser("stage")
     fetch.add_argument("target", type=Path)
+    fresh = sub.add_parser("verify-fresh")
+    fresh.add_argument("reports", type=Path)
+    fresh.add_argument("run")
     add = sub.add_parser("attach")
     add.add_argument("manual", type=Path)
     add.add_argument("reports", type=Path)
@@ -180,6 +194,8 @@ def main():
     args = parser.parse_args()
     if args.command == "stage":
         stage(args.target)
+    elif args.command == "verify-fresh":
+        verify_fresh(args.reports, args.run)
     else:
         attach(args.manual, args.reports, args.identity)
 

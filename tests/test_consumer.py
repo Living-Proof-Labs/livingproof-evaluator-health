@@ -12,6 +12,9 @@ ROOT = Path(__file__).resolve().parents[1]
 spec = importlib.util.spec_from_file_location("consumer", ROOT / "tools/assert_consumer.py")
 consumer = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(consumer)
+pin_spec = importlib.util.spec_from_file_location("report_pins", ROOT / "tools/docs/report_pins.py")
+report_pins = importlib.util.module_from_spec(pin_spec)
+pin_spec.loader.exec_module(report_pins)
 SHA = "a" * 40
 
 
@@ -145,7 +148,7 @@ def test_workflow_trust_boundary_and_lock():
     assert "comment: ${{ github.event_name == 'pull_request' }}" in consumer_job
     assert "github.event.pull_request.head.repo.full_name == github.repository" in consumer_job
     assert "@${{ github.sha }}/livingproof-evaluator.json" in consumer_job
-    assert "@41ff7d6f9b5ea9901c51724d1ec995f5e868abc9" in consumer_job
+    report_pins.check(workflow, (ROOT / ".github/workflows/docs.yml").read_text())
     assert "pull_request_target:" not in workflow
     assert "secrets: inherit" not in workflow
     proof = workflow.split("\n  consumer-proof:\n")[1].split("\n  consumer-skip:")[0]
