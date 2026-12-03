@@ -32,6 +32,7 @@ def verify(event, run, jobs, branch, repository, sha):
     require(len(matches) == 1, "missing or duplicate Health consumer proof")
     job = matches[0]
     require(job.get("run_id") == run["id"], "proof belongs to another run")
+    require(job.get("run_attempt") == run["run_attempt"], "proof belongs to another run attempt")
     require(job.get("head_sha") == sha, "proof belongs to another commit")
     require(
         job.get("status") == "completed" and job.get("conclusion") == "success",
@@ -63,8 +64,9 @@ def main():
             [json.loads(line) for line in output.splitlines()] if paginate else json.loads(output)
         )
 
-    run = api(f"actions/runs/{run_id}")
-    jobs = api(f"actions/runs/{run_id}/attempts/{attempt}/jobs?per_page=100", True)
+    attempt_path = f"actions/runs/{run_id}/attempts/{attempt}"
+    run = api(attempt_path)
+    jobs = api(f"{attempt_path}/jobs?per_page=100", True)
     verify(event, run, jobs, api("branches/main"), repository, sha)
     print(f"Release authorized by Verify {run_id} attempt {attempt} and Health proof at {sha}")
 

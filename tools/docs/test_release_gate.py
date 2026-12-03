@@ -30,6 +30,7 @@ RUN = {
 JOB = {
     "name": "Health consumer provenance",
     "run_id": 42,
+    "run_attempt": 2,
     "head_sha": SHA,
     "status": "completed",
     "conclusion": "success",
@@ -78,7 +79,13 @@ class ReleaseGateTest(unittest.TestCase):
                     release_gate.verify(*fixture, REPO, SHA)
         for field, value in [
             ("conclusion", x) for x in ("failure", "skipped", "cancelled", None)
-        ] + [("head_sha", "b" * 40), ("status", "in_progress"), ("run_id", 43)]:
+        ] + [
+            ("head_sha", "b" * 40),
+            ("status", "in_progress"),
+            ("run_id", 43),
+            ("run_attempt", 1),
+            ("run_attempt", None),
+        ]:
             with self.subTest(job_field=field, value=value):
                 fixture = self.fixture()
                 fixture[2][0][field] = value
@@ -120,6 +127,10 @@ class ReleaseGateTest(unittest.TestCase):
                 ) as api,
             ):
                 release_gate.main()
+                self.assertEqual(
+                    api.call_args_list[0].args[0],
+                    ["gh", "api", f"repos/{REPO}/actions/runs/42/attempts/2"],
+                )
                 self.assertEqual(
                     api.call_args_list[1].args[0],
                     [
