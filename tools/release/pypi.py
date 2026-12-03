@@ -170,11 +170,12 @@ def api(path):
     return json.loads(run("gh", "api", f"repos/{REPO}" + (f"/{path}" if path else "")))
 
 
-def authenticate(tag, source, run_id, repo_id):
+def authenticate(tag, source, run_id, run_attempt, repo_id):
     names(tag)
     require(re.fullmatch(SHA_RE, source), "expected an exact release source commit")
     require(
-        re.fullmatch(ID_RE, run_id) and re.fullmatch(ID_RE, repo_id), "invalid run/repository ID"
+        all(re.fullmatch(ID_RE, value) for value in (run_id, run_attempt, repo_id)),
+        "invalid run, attempt or repository ID",
     )
     repository, branch = api(""), api("branches/main")
     require(
@@ -187,9 +188,11 @@ def authenticate(tag, source, run_id, repo_id):
         "not the same public source repository",
     )
     require(branch.get("protected") is True, "main is not protected")
-    source_run = api(f"actions/runs/{run_id}")
+    attempt_path = f"actions/runs/{run_id}/attempts/{run_attempt}"
+    source_run = api(attempt_path)
     require(
         str(source_run.get("id")) == run_id
+        and str(source_run.get("run_attempt")) == run_attempt
         and source_run.get("path") == ".github/workflows/docs.yml"
         and source_run.get("event") == "workflow_run"
         and source_run.get("head_branch") == "main"
@@ -231,13 +234,14 @@ def authenticate(tag, source, run_id, repo_id):
         and re.fullmatch(TIME_RE, published),
         "expected a public immutable GitHub release",
     )
-    jobs = api(f"actions/runs/{run_id}/jobs?filter=all&per_page=100")
+    jobs = api(f"{attempt_path}/jobs?per_page=100")
     require(jobs["total_count"] == len(jobs["jobs"]), "incomplete release jobs list")
     assembly = [
         job
         for job in jobs["jobs"]
         if job.get("name") == "Assemble and publish Health release"
         and str(job.get("run_id")) == run_id
+        and str(job.get("run_attempt")) == run_attempt
         and job.get("head_sha") == source
         and job.get("status") == "completed"
         and job.get("conclusion") == "success"
@@ -268,8 +272,8 @@ def verify_assets(directory, tag, assets):
     return manifest
 
 
-def prepare(tag, source, run_id, directory):
-    assets = authenticate(tag, source, run_id, os.environ["GITHUB_REPOSITORY_ID"])
+def prepare(tag, source, run_id, run_attempt, directory):
+    assets = authenticate(tag, source, run_id, run_attempt, os.environ["GITHUB_REPOSITORY_ID"])
     require(
         run("git", "rev-parse", f"refs/tags/{tag}^{{commit}}") == source,
         "release tag does not match source",
@@ -311,12 +315,13 @@ def main():
     receiver = commands.add_parser("prepare", help="authenticate and stage original release bytes")
     receiver.add_argument("source")
     receiver.add_argument("run_id")
+    receiver.add_argument("run_attempt")
     # Common values precede the operation; only preparation needs extra provenance.
     args = parser.parse_args()
     if args.command == "package":
         package(args.tag, args.directory.resolve())
     else:
-        prepare(args.tag, args.source, args.run_id, args.directory.resolve())
+        prepare(args.tag, args.source, args.run_id, args.run_attempt, args.directory.resolve())
 
 
 if __name__ == "__main__":

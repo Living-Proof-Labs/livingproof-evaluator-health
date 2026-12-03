@@ -8,7 +8,7 @@ is not a claim that deployment has completed.
 Deterministic standalone recorded-trial Health observations, tracked in
 [#4](https://github.com/Living-Proof-Labs/livingproof-evaluator-health/issues/4).
 The CLI validates trial bindings and media hashes before bounded replay with
-immutable Health v1.0.5. It writes per-trial `health.json`, preserving simulator
+immutable Health v1.5.9. It writes per-trial `health.json`, preserving simulator
 and robot streams. It does not grade health or establish physical robot health.
 
 ```sh

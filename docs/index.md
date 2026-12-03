@@ -2,7 +2,7 @@
 
 This standalone CLI produces deterministic observations for recorded trials.
 It validates the evidence/media binding and selected file hashes before using
-pinned Health v1.0.5 bounded replay. Simulator base pose remains explicitly
+pinned Health v1.5.9 bounded replay. Simulator base pose remains explicitly
 simulator evidence; robot MCAP is examined separately. An advisory result
 covers every trial in the evidence manifest and cites `health.json`. Without
 media, that command exits 2 and writes no result. The per-trial command

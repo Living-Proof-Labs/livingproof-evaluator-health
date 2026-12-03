@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 name: Publish verified Health evaluator distributions to PyPI
-run-name: PyPI ${{ inputs.release_tag }} @ ${{ inputs.source_sha }}
+run-name: PyPI ${{ inputs.release_tag }} @ ${{ inputs.source_sha }} (${{ inputs.release_run_id }}:${{ inputs.release_run_attempt }})
 on:
   workflow_dispatch:
     inputs:
@@ -14,6 +14,10 @@ on:
         type: string
       release_run_id:
         description: Canonical same-repository release workflow run
+        required: true
+        type: string
+      release_run_attempt:
+        description: Exact successful producer attempt
         required: true
         type: string
 permissions: {}
@@ -49,7 +53,10 @@ jobs:
           TAG: ${{ inputs.release_tag }}
           SOURCE_SHA: ${{ inputs.source_sha }}
           RELEASE_RUN_ID: ${{ inputs.release_run_id }}
-        run: python3 tools/release/pypi.py "$TAG" pypi-dist prepare "$SOURCE_SHA" "$RELEASE_RUN_ID"
+          RELEASE_RUN_ATTEMPT: ${{ inputs.release_run_attempt }}
+        run: >-
+          python3 tools/release/pypi.py "$TAG" pypi-dist prepare
+          "$SOURCE_SHA" "$RELEASE_RUN_ID" "$RELEASE_RUN_ATTEMPT"
       - name: Check metadata against the uploader runtime
         uses: Living-Proof-Labs/collaboration-guidelines/.github/actions/check-pypi-metadata@75fd9fa12193002657426e4dcd61611e1efa41f5 # v9.15.0
         with:

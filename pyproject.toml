@@ -6,15 +6,12 @@ readme = "README.md"
 requires-python = ">=3.12,<3.13"
 license = "Apache-2.0"
 dependencies = [
-  "livingproof-health==1.0.5",
-  "livingproof-common @ https://github.com/Living-Proof-Labs/livingproof-common/releases/download/v1.0.0/livingproof_common-1.0.0-py3-none-any.whl#sha256=8b7795748b54eeb89610f3716245f45db48ac0474465a5abbf974e7075c1476c",
+  "livingproof-health==1.5.9",
+  "livingproof-common==1.0.56",
 ]
 
-[tool.uv.sources]
-livingproof-health = { path = "vendor/livingproof_health-1.0.5-py3-none-any.whl" }
-
-[tool.hatch.metadata]
-allow-direct-references = true
+[tool.hatch.build.targets.sdist]
+exclude = ["/vendor/*.whl"]
 
 [dependency-groups]
 dev = [

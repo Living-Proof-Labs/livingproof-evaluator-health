@@ -17,7 +17,7 @@ from mcap.records import Channel, Message, Schema, Statistics
 from .structure import validate_sections
 from .observations import validate_observation
 
-HEALTH_SHA256 = "d1ce13c2b68e31855ac81a83b478f174182bf0ab4894d917b7e0dd406ba2857c"
+HEALTH_SHA256 = "1b7f2cea7862705ab59eff95f63d5198f5b87d79dca78c8d13fbdfbb0e7baec2"
 LIMITS = Limits()
 
 
@@ -135,7 +135,7 @@ def inspect_mcap(path):
 
 
 def evaluate(evidence, media, index, disabled=False):
-    require(version("livingproof-health") == "1.0.5", "Expected pinned Health 1.0.5")
+    require(version("livingproof-health") == "1.5.9", "Expected pinned Health 1.5.9")
     manifest, manifest_hash = document(evidence / "manifest.json")
     require(
         manifest.get("format") == "livingproof-hallway-evidence/2.0.0",

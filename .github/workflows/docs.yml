@@ -163,32 +163,8 @@ jobs:
             dist/*.whl
             dist/*.tar.gz
             dist/SHA256SUMS
-  queue-pypi:
-    needs: [release, assemble]
-    if: >-
-      github.repository == 'Living-Proof-Labs/livingproof-evaluator-health' &&
-      github.ref == 'refs/heads/main' && github.ref_protected &&
-      github.event_name == 'workflow_run' && github.event.action == 'completed' &&
-      github.event.workflow_run.path == '.github/workflows/verify.yml' &&
-      github.event.workflow_run.event == 'push' && github.event.workflow_run.conclusion == 'success' &&
-      github.event.workflow_run.head_branch == 'main' &&
-      github.event.workflow_run.head_repository.full_name == github.repository &&
-      github.event.workflow_run.head_sha == needs.release.outputs.commit &&
-      needs.assemble.result == 'success'
-    runs-on: ubuntu-24.04
-    timeout-minutes: 5
-    continue-on-error: true
-    permissions:
-      actions: write
-      contents: read
-    concurrency:
-      group: queue-pypi-${{ needs.release.outputs.git-tag }}
-      cancel-in-progress: false
-    steps:
-      - uses: Living-Proof-Labs/collaboration-guidelines/.github/actions/dispatch-pypi@75fd9fa12193002657426e4dcd61611e1efa41f5 # v9.15.0
-        with:
-          tag: ${{ needs.release.outputs.git-tag }}
-          source-sha: ${{ needs.release.outputs.commit }}
+  # The PyPI queue remains disabled until a released shared Verify-completion
+  # dispatcher can forward the exact producer attempt to the receiver.
   production:
     needs: [release, assemble]
     if: ${{ !cancelled() && needs.assemble.result == 'success' && github.event_name == 'workflow_run' && github.ref == 'refs/heads/main' }}
