@@ -1,5 +1,5 @@
 {
-  "extends": ["github>Living-Proof-Labs/collaboration-guidelines:renovate-preset#v9.20.0"],
+  "extends": ["github>Living-Proof-Labs/collaboration-guidelines:renovate-batching/leaves#v9.21.0"],
   "enabledManagers": [
     "renovate-config",
     "github-actions",
