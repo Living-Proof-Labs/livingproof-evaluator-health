@@ -151,5 +151,5 @@ class ReportsTests(unittest.TestCase):
         )
         self.assertEqual(
             steps[render]["uses"],
-            "Living-Proof-Labs/verification-reports-action/site@6dc6a4fe77bb786293effe57ca5255a4f336b623",
+            "Living-Proof-Labs/verification-reports-action/site@eccf43c4320415819b999fa626e3d33b1253600f",
         )
