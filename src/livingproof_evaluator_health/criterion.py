@@ -9,7 +9,7 @@ import math
 from livingproof_health.assessment import assess_base_height
 from livingproof_health.snapshots import Replay, snapshot_from_wire
 
-from .evaluate import document
+from .evaluate import ManifestContext
 
 SPEC_COMMIT = "57317e617014a6df97bb7fba9d92a890af8d42e5"
 PARAMETERS_PATH = "specs/scenarios/walk-hallway/parameters.json"
@@ -102,8 +102,10 @@ def rule(parameters, profile):
     return value
 
 
-def resolve(manifest_path, report):
-    manifest, digest = document(manifest_path)
+def resolve(manifest_path, report, context=None):
+    if context is None:
+        context = ManifestContext(manifest_path.parent, None, manifest_path=manifest_path)
+    manifest, digest = context.manifest
     require(digest == report["evidence_manifest_sha256"])
     lock = manifest["lock"]["content"]
     specs = lock["releases"]["specs"]
@@ -122,7 +124,7 @@ def resolve(manifest_path, report):
     parameters = packaged("parameters.json", PARAMETERS_SHA)
     scenario = parameters["scenario"]
     require(lock["scenario"] == f"{scenario['id']}@{scenario['revision']}")
-    run, run_hash = document(manifest_path.parent / "run-manifest.json")
+    run, run_hash = context.run_manifest
     require(run_hash == report.get("run_manifest_sha256"))
     trial = report["trial"]
     require(
@@ -163,10 +165,12 @@ def resolve(manifest_path, report):
     return minimum
 
 
-def text_for(manifest_path, report):
+def text_for(manifest_path, report, context=None):
     """Presentation only; never modify the original recording/result document."""
+    if context is None:
+        context = ManifestContext(manifest_path.parent, None, manifest_path=manifest_path)
     try:
-        minimum = resolve(manifest_path, report)
+        minimum = resolve(manifest_path, report, context)
     except (KeyError, TypeError, ValueError, OSError):
         return (
             "Recorded base-height check unevaluated: criterion provenance unavailable.",
@@ -196,7 +200,7 @@ def text_for(manifest_path, report):
         else ""
     )
     summary = f"Recorded base height {state} {minimum:g} m (world; sampled only)."
-    run, _ = document(manifest_path.parent / "run-manifest.json")
+    run, _ = context.run_manifest
     repository, robot_commit, _, profile_file, config_sha = source_for(run)
     profile = packaged(profile_file, config_sha)
     details = (
