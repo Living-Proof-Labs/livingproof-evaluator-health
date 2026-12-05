@@ -9,7 +9,8 @@ and relevant procedures at that tag before work. Adoption resolved to
 
 Use `task setup` and `task verify` with Docker, or `task -t Taskfile.runtime.yml`
 in a prepared environment. Issue #4 authorizes bounded recorded-trial observations
-using the historical Health v1.0.5 baseline. The active baseline uses Health 1.5.9 and Common 1.0.56 from PyPI; retain the historical inputs and provenance unchanged. Issue #8 adds strict hallway-observation compatibility
+using the historical Health v1.0.5 baseline. The active baseline is locked from PyPI in `uv.lock`; retain the historical
+inputs and provenance unchanged. Issue #8 adds strict hallway-observation compatibility
 without changing evidence bytes or running simulations. Preserve simulator versus robot provenance. Do not add
 health verdicts, grading, Action registration (#30), or report UI.
 

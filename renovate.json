@@ -1,3 +1,33 @@
 {
-  "extends": ["github>Living-Proof-Labs/collaboration-guidelines:renovate-preset#v9.9.12"]
+  "extends": ["github>Living-Proof-Labs/collaboration-guidelines:renovate-batching/leaves#v9.21.0"],
+  "enabledManagers": [
+    "renovate-config",
+    "github-actions",
+    "dockerfile",
+    "docker-compose",
+    "npm",
+    "pip-compile",
+    "custom.regex",
+    "pep621"
+  ],
+  "packageRules": [
+    {
+      "description": "Keep Python dependencies outside this runtime rollout unchanged.",
+      "matchManagers": ["pep621"],
+      "enabled": false
+    },
+    {
+      "description": "Refresh the lock for the two shared-image runtime libraries.",
+      "matchManagers": ["pep621"],
+      "matchDepTypes": ["project.dependencies"],
+      "matchPackageNames": ["livingproof-common", "livingproof-health"],
+      "enabled": true
+    },
+    {
+      "description": "Preserve this repository's review requirement for major updates.",
+      "matchUpdateTypes": ["major"],
+      "automerge": false,
+      "platformAutomerge": false
+    }
+  ]
 }

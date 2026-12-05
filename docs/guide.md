@@ -119,7 +119,8 @@ requires verification of its own immutable tag/commit and installed stable versi
 ## Install a locally built candidate wheel
 
 For development, `uv build --wheel` writes the candidate evaluator wheel in `dist/`.
-The candidate resolves Health 1.5.9 and Common 1.0.56 from PyPI.
+The dependency floors are Health 1.5.18 and Common 1.0.68 from PyPI.
+The checkout uses the exact versions in `uv.lock`, including Common 1.0.79.
 Use a separate environment and replace `VERSION` below with the built filename:
 
 ```sh
@@ -129,7 +130,10 @@ uv pip install --python .candidate-env/bin/python \
 .candidate-env/bin/python -m livingproof_evaluator_health --version
 ```
 
-The emitted Health version and wheel digest identify the active registry baseline.
+The emitted Health version identifies the installed reader. The wheel digest
+identifies the verified canonical PyPI wheel for the recorded baseline version;
+it does not identify the local installation method. Compatible versions without
+a recorded canonical wheel digest report `null` for that field.
 A candidate install does not prove a future immutable evaluator release.
 
 The tooling image supplies Python 3.12, uv, and Task. Dependencies
