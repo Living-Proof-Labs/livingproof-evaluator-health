@@ -488,7 +488,7 @@ def test_last_resort_stays_within_tiny_limits():
 def test_long_status_is_shortened_on_the_cli(tmp_path, monkeypatch):
     status = "S" * 3000
 
-    def fake_evaluate(evidence, media, index, disabled=False):
+    def fake_evaluate(evidence, media, index, disabled=False, *, context=None):
         report = _status(index, "recorded-run", status)
         report["evidence_manifest_sha256"] = "b" * 64
         report["media_manifest_sha256"] = "c" * 64
@@ -524,3 +524,98 @@ def test_zwj_in_a_frame_name_survives():
     assert "\u200d" in summary and "\u200d" in details
     assert _ADVISORY_TEXT.fullmatch(summary)
     assert _ADVISORY_TEXT.fullmatch(details)
+
+
+def test_advisory_parses_each_manifest_once_but_rereads_selected_trial_bytes(tmp_path, monkeypatch):
+    from collections import Counter
+
+    from livingproof_evaluator_health import evaluate
+
+    recording = tmp_path / "repeat"
+    many_recording(recording, 5)
+    parsed = Counter()
+    reads = Counter()
+    native_document, native_read = evaluate.document, evaluate.read
+
+    def count_document(path):
+        parsed[path.name] += 1
+        return native_document(path)
+
+    def count_read(path, maximum):
+        reads[path.name] += 1
+        return native_read(path, maximum)
+
+    monkeypatch.setattr(evaluate, "document", count_document)
+    monkeypatch.setattr(evaluate, "read", count_read)
+    result = tmp_path / "out" / "result.json"
+    assert (
+        main(
+            [
+                str(recording / "evidence/manifest.json"),
+                "--media",
+                str(recording / "media"),
+                "--out",
+                str(result),
+            ]
+        )
+        == 0
+    )
+    for name in ("manifest.json", "media.json", "run-manifest.json"):
+        assert parsed[name] == 1
+        assert reads[name] == 2  # Parse once, then check the snapshot hash before writing.
+    assert parsed["trial-01.json"] == 5
+    assert reads["trial.mcap"] == 5
+
+
+@pytest.mark.parametrize("name", ["evidence/manifest.json", "media/media.json"])
+def test_advisory_rejects_duplicate_trial_indexes(tmp_path, name):
+    recording = tmp_path / "duplicate"
+    many_recording(recording, 5)
+
+    def duplicate(data):
+        entries = data["trials"]["results"] if name.startswith("evidence") else data["trials"]
+        entries[-1]["index"] = entries[0]["index"]
+
+    edit(recording / name, duplicate)
+    result = tmp_path / "out" / "result.json"
+    run = run_advisory(tmp_path, recording / "evidence/manifest.json", result, recording / "media")
+    assert run.returncode == 2
+    assert "Invalid/duplicate trial index" in run.stderr
+    assert not result.exists()
+    assert not (result.parent / "health.json").exists()
+
+
+@pytest.mark.parametrize(
+    "name", ["evidence/manifest.json", "media/media.json", "evidence/run-manifest.json"]
+)
+def test_advisory_refuses_manifest_rewrite_before_publication(tmp_path, monkeypatch, capsys, name):
+    from livingproof_evaluator_health import advisory
+
+    recording = tmp_path / "changed"
+    many_recording(recording, 5)
+    native_evaluate = advisory.evaluate
+
+    def change_last(*args, **kwargs):
+        report = native_evaluate(*args, **kwargs)
+        if report["trial"]["index"] == 5:
+            path = recording / name
+            path.write_bytes(path.read_bytes() + b"\n")
+        return report
+
+    monkeypatch.setattr(advisory, "evaluate", change_last)
+    result = tmp_path / "out" / "result.json"
+    assert (
+        main(
+            [
+                str(recording / "evidence/manifest.json"),
+                "--media",
+                str(recording / "media"),
+                "--out",
+                str(result),
+            ]
+        )
+        == 2
+    )
+    assert f"Manifest changed: {Path(name).name}" in capsys.readouterr().err
+    assert not result.exists()
+    assert not (result.parent / "health.json").exists()

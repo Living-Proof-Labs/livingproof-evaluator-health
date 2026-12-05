@@ -12,7 +12,7 @@ import json
 from pathlib import Path
 import re
 
-from .evaluate import child, digest, document, evaluate, object_at, require, sha
+from .evaluate import ManifestContext, child, digest, evaluate, require, sha
 from .identity import (
     DISPLAY_NAME,
     EVALUATOR_ID,
@@ -230,31 +230,22 @@ def _stream(role, section, media, root):
     return _cite(role, path, root, source["sha256"])
 
 
-def collect(manifest_path, media, disabled):
-    require(
-        manifest_path.name == "manifest.json",
-        "Evidence manifest path must be named manifest.json",
-    )
-    manifest, _ = document(manifest_path)
+def collect(context, disabled):
+    manifest, _ = context.manifest
     require(
         manifest.get("format") == "livingproof-hallway-evidence/2.0.0",
         "Unsupported evidence format",
     )
-    entries = object_at(manifest, "trials").get("results")
-    require(isinstance(entries, list) and entries, "Expected nonempty trials array")
-    evidence = manifest_path.parent
     reports = []
-    for entry in entries:
-        require(isinstance(entry, dict), "Invalid trial entry")
-        index = entry.get("index")
-        report = evaluate(evidence, media, index, disabled)
+    for index in context.trials:
+        report = evaluate(context.evidence, context.media, index, disabled, context=context)
         require(report["trial"]["index"] == index, "Trial index mismatch")
         reports.append(report)
     return reports
 
 
-def _inputs(manifest_path, media, reports):
-    evidence = manifest_path.parent
+def _inputs(context, reports):
+    manifest_path, media, evidence = context.manifest_path, context.media, context.evidence
     root = _root(evidence, media)
     inputs = [
         _cite(
@@ -264,8 +255,7 @@ def _inputs(manifest_path, media, reports):
             reports[0]["evidence_manifest_sha256"],
         )
     ]
-    manifest, _ = document(manifest_path)
-    entries = object_at(manifest, "trials").get("results")
+    entries = context.trials.values()
     for entry, report in zip(entries, reports, strict=True):
         inputs.append(
             _cite(
@@ -360,13 +350,18 @@ def _create(path, data):
 
 def write_advisory(manifest_path, media, output, disabled=False):
     started = datetime.now(UTC)
-    reports = collect(manifest_path, media, disabled)
+    require(
+        manifest_path.name == "manifest.json",
+        "Evidence manifest path must be named manifest.json",
+    )
+    context = ManifestContext(manifest_path.parent, media)
+    reports = collect(context, disabled)
     health_bytes = dump(health_document(reports))
     from .criterion import text_for
 
     presented = []
     for report in reports:
-        height_summary, height_details = text_for(manifest_path, report)
+        height_summary, height_details = text_for(manifest_path, report, context)
         presented.append(
             dict(report, _height_summary=height_summary, _height_details=height_details)
         )
@@ -374,13 +369,14 @@ def write_advisory(manifest_path, media, output, disabled=False):
     completed = datetime.now(UTC)
     result = result_document(
         reports,
-        _inputs(manifest_path, media, reports),
+        _inputs(context, reports),
         summary,
         details,
         digest(health_bytes),
         started,
         completed,
     )
+    context.verify_unchanged()
     result_bytes = dump(result)
     details_path = output.parent / "health.json"
     require(

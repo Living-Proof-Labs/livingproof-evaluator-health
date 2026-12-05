@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 """Recorded observations only: no health policy, scores, or hardware inference."""
 
+from functools import cached_property
 import hashlib
 from importlib.metadata import version
 import json
@@ -19,6 +20,7 @@ from .observations import validate_observation
 
 HEALTH_SHA256 = "1b7f2cea7862705ab59eff95f63d5198f5b87d79dca78c8d13fbdfbb0e7baec2"
 LIMITS = Limits()
+MAX_DOCUMENT_BYTES = 4 << 20
 
 
 def require(condition, message):
@@ -51,7 +53,7 @@ def invalid_constant(value):
 
 
 def document(path):
-    data = read(path, 4 << 20)
+    data = read(path, MAX_DOCUMENT_BYTES)
     result = json.loads(data, object_pairs_hook=pairs, parse_constant=invalid_constant)
     require(isinstance(result, dict), f"Expected JSON object: {path}")
     return result, digest(data)
@@ -80,19 +82,70 @@ def child(root, relative):
     return result
 
 
-def select(entries, index):
+def index_trials(entries):
     require(isinstance(entries, list) and bool(entries), "Expected nonempty trials array")
-    seen = set()
+    indexed = {}
     for entry in entries:
         require(isinstance(entry, dict), "Invalid trial entry")
         value = entry.get("index")
         require(
-            type(value) is int and value > 0 and value not in seen, "Invalid/duplicate trial index"
+            type(value) is int and value > 0 and value not in indexed,
+            "Invalid/duplicate trial index",
         )
-        seen.add(value)
-    matches = [entry for entry in entries if entry["index"] == index]
-    require(len(matches) == 1, "Requested trial is not declared")
-    return matches[0]
+        indexed[value] = entry
+    return indexed
+
+
+def select(indexed, index):
+    require(index in indexed, "Requested trial is not declared")
+    return indexed[index]
+
+
+class ManifestContext:
+    """One invocation's bounded, digest-bound manifest documents and trial indexes."""
+
+    def __init__(self, evidence, media, *, manifest_path=None):
+        self.evidence = evidence
+        self.media = media
+        self.manifest_path = (
+            manifest_path if manifest_path is not None else evidence / "manifest.json"
+        )
+
+    @cached_property
+    def manifest(self):
+        return document(self.manifest_path)
+
+    @cached_property
+    def media_manifest(self):
+        return document(self.media / "media.json")
+
+    @cached_property
+    def run_manifest(self):
+        return document(self.evidence / "run-manifest.json")
+
+    @cached_property
+    def trials(self):
+        return index_trials(object_at(self.manifest[0], "trials").get("results"))
+
+    @cached_property
+    def media_trials(self):
+        return index_trials(self.media_manifest[0].get("trials"))
+
+    def verify_unchanged(self):
+        # Recheck only opened manifests once, without re-parsing them. Never emit
+        # reports bound to one snapshot but citations resolved from another.
+        paths = {
+            "manifest": self.manifest_path,
+            "run_manifest": self.evidence / "run-manifest.json",
+            "media_manifest": self.media / "media.json" if self.media is not None else None,
+        }
+        for attribute, path in paths.items():
+            if attribute in self.__dict__:
+                _, expected = self.__dict__[attribute]
+                require(
+                    digest(read(path, MAX_DOCUMENT_BYTES)) == expected,
+                    f"Manifest changed: {path.name}",
+                )
 
 
 def inspect_mcap(path):
@@ -134,9 +187,11 @@ def inspect_mcap(path):
     return dict(sorted(counts.items()))
 
 
-def evaluate(evidence, media, index, disabled=False):
+def evaluate(evidence, media, index, disabled=False, *, context=None):
+    if context is None:
+        context = ManifestContext(evidence, media)
     require(version("livingproof-health") == "1.5.9", "Expected pinned Health 1.5.9")
-    manifest, manifest_hash = document(evidence / "manifest.json")
+    manifest, manifest_hash = context.manifest
     require(
         manifest.get("format") == "livingproof-hallway-evidence/2.0.0",
         "Unsupported evidence format",
@@ -144,7 +199,7 @@ def evaluate(evidence, media, index, disabled=False):
     run_id = manifest.get("run_id")
     configuration = object_at(manifest, "configuration").get("name")
     require(text(run_id) and text(configuration), "Missing run/configuration identity")
-    trial = select(object_at(manifest, "trials").get("results"), index)
+    trial = select(context.trials, index)
     require(sha(trial.get("sha256")), "Invalid observation SHA-256")
     observation_path = child(evidence, trial.get("path"))
     observation, observation_hash = document(observation_path)
@@ -168,7 +223,7 @@ def evaluate(evidence, media, index, disabled=False):
     }
     if media is None:
         return result
-    media_doc, media_hash = document(media / "media.json")
+    media_doc, media_hash = context.media_manifest
     fmt = media_doc.get("format")
     require(
         fmt in {f"livingproof-hallway-media/{v}" for v in ("2.0.0", "2.1.0", "2.2.0")},
@@ -178,13 +233,13 @@ def evaluate(evidence, media, index, disabled=False):
         media_doc.get("run_id") == run_id and media_doc.get("configuration") == configuration,
         "Media run/configuration identity mismatch",
     )
-    selected = select(media_doc.get("trials"), index)
+    selected = select(context.media_trials, index)
     require(
         selected.get("observation_sha256") == observation_hash, "Media trial observation mismatch"
     )
     result["media_manifest_sha256"] = media_hash
     result["media_format"] = fmt
-    run, run_hash = document(evidence / "run-manifest.json")
+    run, run_hash = context.run_manifest
     require(
         run.get("format") == "livingproof-run-manifest/0.1" and run.get("run_id") == run_id,
         "Run manifest identity mismatch",
