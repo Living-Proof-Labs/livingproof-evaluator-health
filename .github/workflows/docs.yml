@@ -1,1 +1,384 @@
-cat: .github/workflows/docs.yml: No such file or directory
+# SPDX-License-Identifier: Apache-2.0
+name: Documentation
+run-name: >-
+  ${{ github.event_name == 'workflow_run' &&
+    format('Release {0} from Verify {1} attempt {2}', github.event.workflow_run.head_sha,
+      github.event.workflow_run.id, github.event.workflow_run.run_attempt) || 'Documentation' }}
+on:
+  pull_request:
+  merge_group:
+    types: [checks_requested]
+  workflow_run:
+    workflows: [Verify]
+    types: [completed]
+    branches: [main]
+permissions:
+  contents: read
+concurrency:
+  group: docs-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: false
+jobs:
+  candidate:
+    if: github.event_name == 'pull_request' && github.base_ref == 'main'
+    permissions:
+      contents: read
+    uses: Living-Proof-Labs/collaboration-guidelines/.github/workflows/semantic-release-candidate.yml@v9.9.12
+  build:
+    name: Documentation verification
+    needs: candidate
+    if: ${{ !cancelled() && (github.event_name != 'workflow_run' || (github.event.workflow_run.event == 'push' && github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.head_repository.full_name == github.repository && github.event.workflow_run.head_sha == github.sha)) }}
+    env:
+      DOCS_KIND: ${{ github.event_name == 'pull_request' && 'candidate' || 'verification' }}
+      MANUAL_VERSION: ${{ needs.candidate.outputs.semver-version }}
+      CANDIDATE_PACKAGE_VERSION: ${{ needs.candidate.outputs.pep440-version }}
+      CANDIDATE_COMMIT: ${{ needs.candidate.outputs.commit }}
+      PR_NUMBER: ${{ github.event.pull_request.number }}
+    # Same native fallback as Verify: image publication is outside scaffold #1.
+    # PRs produce review artifacts only. Pages artifacts are limited to main.
+    runs-on: ubuntu-24.04
+    container:
+      image: ghcr.io/living-proof-labs/livingproof:2.7.5-development@sha256:ad2d7ce4331f5942aaa756c2b4babba1c8a778900641fc3c90b8ac51ccdacaf0
+    timeout-minutes: 10
+    steps:
+      - name: Require successful shared PR candidate
+        if: github.event_name == 'pull_request'
+        env:
+          CANDIDATE_RESULT: ${{ needs.candidate.result }}
+        run: |
+          test "$CANDIDATE_RESULT" = success
+          test -n "$MANUAL_VERSION"
+          test -n "$CANDIDATE_PACKAGE_VERSION"
+          test -n "$CANDIDATE_COMMIT"
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Verify shared image toolchain
+        run: |
+          python3 --version
+          uv --version
+          task --version
+      - run: task -t Taskfile.runtime.yml docs:setup
+      - run: task -t Taskfile.runtime.yml verify
+      - run: task -t Taskfile.runtime.yml docs:test
+      - run: task -t Taskfile.runtime.yml docs:build
+      - run: task -t Taskfile.runtime.yml docs:verify
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        id: preview
+        with:
+          name: docs-${{ github.event.pull_request.head.sha || github.sha }}
+          path: artifacts/site
+          retention-days: 14
+          if-no-files-found: error
+      - name: Link review artifact
+        env:
+          PREVIEW_URL: ${{ steps.preview.outputs.artifact-url }}
+        run: |
+          echo "Documentation review artifact (14 days): $PREVIEW_URL" >> "$GITHUB_STEP_SUMMARY"
+  release-ready:
+    needs: build
+    if: ${{ !cancelled() && needs.build.result == 'success' && github.event_name == 'workflow_run' && github.ref == 'refs/heads/main' }}
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      actions: read
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - name: Require successful exact-commit Verify and Health consumer provenance
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 tools/docs/release_gate.py
+  release:
+    needs: release-ready
+    if: ${{ !cancelled() && needs.release-ready.result == 'success' && github.event_name == 'workflow_run' && github.ref == 'refs/heads/main' && github.ref_protected }}
+    permissions:
+      contents: write
+    uses: Living-Proof-Labs/collaboration-guidelines/.github/workflows/semantic-release.yml@v9.9.12
+    with:
+      draft-release: true
+  package:
+    needs: release
+    if: >-
+      !cancelled() && needs.release.result == 'success' && needs.release.outputs.draft-created == 'true' &&
+      github.ref == 'refs/heads/main' && github.ref_protected && github.event_name == 'workflow_run' &&
+      needs.release.outputs.commit == github.sha && needs.release.outputs.version != '' &&
+      needs.release.outputs.git-tag == format('v{0}', needs.release.outputs.version)
+    # Same documented native fallback as Verify; the development image is tracked separately (#1).
+    runs-on: ubuntu-24.04
+    container:
+      image: ghcr.io/living-proof-labs/livingproof:2.7.5-development@sha256:ad2d7ce4331f5942aaa756c2b4babba1c8a778900641fc3c90b8ac51ccdacaf0
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    outputs:
+      artifact-id: ${{ steps.packages.outputs.artifact-id }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          ref: ${{ needs.release.outputs.git-tag }}
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Build and clean-install both exact release distributions
+        env:
+          TAG: ${{ needs.release.outputs.git-tag }}
+        run: |
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          python3 tools/release/pypi.py "$TAG" dist package
+      - name: Retain the tested distributions and their checksums
+        id: packages
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: health-release-packages-${{ github.run_attempt }}
+          path: dist/
+          retention-days: 30
+          if-no-files-found: error
+  assemble:
+    name: Assemble and publish Health release
+    needs: [release, package]
+    # candidate is intentionally skipped on main; do not inherit success() across that ancestor.
+    if: >-
+      !cancelled() &&
+      github.repository == 'Living-Proof-Labs/livingproof-evaluator-health' &&
+      github.ref == 'refs/heads/main' && github.ref_protected &&
+      github.event_name == 'workflow_run' && github.event.action == 'completed' &&
+      github.event.workflow_run.path == '.github/workflows/verify.yml' &&
+      github.event.workflow_run.event == 'push' && github.event.workflow_run.conclusion == 'success' &&
+      github.event.workflow_run.head_branch == 'main' &&
+      github.event.workflow_run.head_repository.full_name == github.repository &&
+      github.event.workflow_run.head_repository.id == github.event.repository.id &&
+      github.event.workflow_run.head_sha == github.sha &&
+      needs.release.result == 'success' && needs.package.result == 'success' &&
+      needs.release.outputs.draft-created == 'true' &&
+      needs.release.outputs.version != '' &&
+      needs.release.outputs.git-tag == format('v{0}', needs.release.outputs.version) &&
+      needs.release.outputs.commit == github.sha &&
+      needs.package.outputs.artifact-id != ''
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          artifact-ids: ${{ needs.package.outputs.artifact-id }}
+          path: dist/
+          merge-multiple: true
+      - name: Verify the transferred release pair
+        working-directory: dist
+        run: sha256sum --check --strict SHA256SUMS
+      - name: Publish the immutable release and verify anonymous downloads
+        uses: Living-Proof-Labs/collaboration-guidelines/.github/actions/publish-draft-release@75fd9fa12193002657426e4dcd61611e1efa41f5 # v9.15.0
+        with:
+          tag: ${{ needs.release.outputs.git-tag }}
+          asset-policy: strict
+          assets: |
+            dist/*.whl
+            dist/*.tar.gz
+            dist/SHA256SUMS
+  queue-pypi:
+    needs: [release, assemble]
+    if: >-
+      !cancelled() &&
+      github.repository == 'Living-Proof-Labs/livingproof-evaluator-health' &&
+      github.ref == 'refs/heads/main' && github.ref_protected &&
+      github.event_name == 'workflow_run' && github.event.action == 'completed' &&
+      github.event.workflow_run.path == '.github/workflows/verify.yml' &&
+      github.event.workflow_run.event == 'push' && github.event.workflow_run.conclusion == 'success' &&
+      github.event.workflow_run.head_branch == 'main' &&
+      github.event.workflow_run.head_repository.full_name == github.repository &&
+      github.event.workflow_run.head_repository.id == github.event.repository.id &&
+      github.event.workflow_run.head_sha == github.sha &&
+      needs.release.outputs.commit == github.sha &&
+      needs.release.result == 'success' && needs.assemble.result == 'success'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    continue-on-error: true
+    permissions:
+      actions: write
+      contents: read
+    concurrency:
+      group: queue-pypi-${{ needs.release.outputs.git-tag }}
+      cancel-in-progress: false
+    steps:
+      - uses: Living-Proof-Labs/collaboration-guidelines/.github/actions/dispatch-pypi@8fcc5d80015e27a71d4ee29740a8efc5fcddb09b # v9.17.0
+        with:
+          tag: ${{ needs.release.outputs.git-tag }}
+          source-sha: ${{ needs.release.outputs.commit }}
+          source-event: verify-attempt
+  production:
+    needs: [release, assemble]
+    if: ${{ !cancelled() && needs.assemble.result == 'success' && github.event_name == 'workflow_run' && github.ref == 'refs/heads/main' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      actions: read
+    env:
+      DOCS_KIND: release
+      MANUAL_VERSION: ${{ needs.release.outputs.version }}
+      RELEASE_VERSION: ${{ needs.release.outputs.version }}
+      RELEASE_TAG: ${{ needs.release.outputs.git-tag }}
+      RELEASE_COMMIT: ${{ needs.release.outputs.commit }}
+    steps:
+      - name: Require published release at current protected main
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          test "$GITHUB_REF" = refs/heads/main
+          test "$GITHUB_EVENT_NAME" = workflow_run
+          test "$GITHUB_REF_PROTECTED" = true
+          python3 - <<'PYCODE'
+          import json, os, re, subprocess
+          version, tag, commit = (os.environ[k] for k in ('RELEASE_VERSION', 'RELEASE_TAG', 'RELEASE_COMMIT'))
+          if not re.fullmatch(r'(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)', version):
+              raise SystemExit('Expected stable release version')
+          if tag != 'v' + version or not re.fullmatch(r'[0-9a-f]{40}', commit) or commit != os.environ['GITHUB_SHA']:
+              raise SystemExit('Release version/tag/commit mismatch')
+          def api(path):
+              return json.loads(subprocess.check_output(['gh', 'api', 'repos/' + os.environ['GITHUB_REPOSITORY'] + '/' + path], text=True))
+          branch = api('branches/main')
+          if branch.get('protected') is not True or branch['commit']['sha'] != commit:
+              raise SystemExit('Release is not current protected main')
+          ref = api('git/ref/tags/' + tag)
+          if ref.get('ref') != 'refs/tags/' + tag:
+              raise SystemExit('Wrong tag ref')
+          obj = ref['object']
+          for _ in range(8):
+              if obj.get('type') != 'tag':
+                  break
+              annotated = api('git/tags/' + obj['sha'])
+              if annotated.get('sha') != obj['sha']:
+                  raise SystemExit('Wrong annotated tag object')
+              obj = annotated['object']
+          if obj.get('type') != 'commit' or obj.get('sha') != commit:
+              raise SystemExit('Tag does not resolve to release commit')
+          release = api('releases/tags/' + tag)
+          if (release.get('tag_name') != tag or release.get('draft') is not False
+                  or release.get('prerelease') is not False
+                  or not isinstance(release.get('published_at'), str) or not release['published_at'].strip()):
+              raise SystemExit('Missing published stable GitHub Release')
+          print('Verified published release', tag, commit)
+          PYCODE
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          ref: ${{ needs.release.outputs.commit }}
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: astral-sh/setup-uv@d4b2f3b6ecc6e67c4457f6d3e41ec42d3d0fcb86 # v5.4.2
+        with:
+          version: "0.12.23"
+          python-version: "3.12.14"
+      - uses: go-task/setup-task@a00fbb05ce67b35648be3c78cbc9fd85354c757e # v2.2.0
+        with:
+          version: "3.54.0"
+      - run: task -t Taskfile.runtime.yml docs:setup
+      - run: uv sync --locked --group docs --reinstall-package livingproof-evaluator-health
+      - name: Verify real released CLI metadata
+        run: |
+          test "$(uv run --locked --no-sync python -m livingproof_evaluator_health --version)" = "livingproof-evaluator-health $RELEASE_VERSION"
+          uv run --locked --no-sync python -m livingproof_evaluator_health --help
+      - run: task -t Taskfile.runtime.yml docs:build
+      - run: task -t Taskfile.runtime.yml docs:verify
+      - name: Verify and stage the released main consumer artifacts
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 tools/docs/reports.py stage artifacts/published-consumer
+      - name: Build the public reports section with the released site action
+        uses: Living-Proof-Labs/verification-reports-action/site@41ff7d6f9b5ea9901c51724d1ec995f5e868abc9 # v3.12.5
+        with:
+          runs-dir: artifacts/published-consumer/report
+          output-dir: artifacts/reports-site/reports
+          evaluators: Living-Proof-Labs/livingproof-evaluator-health@${{ needs.release.outputs.commit }}/livingproof-evaluator.json
+          site-url: https://docs.livingprooflabs.com/livingproof-evaluator-health/
+          restore-history: auto
+          upload-artifact: 'false'
+      - name: Attach verified reports to the released manual
+        run: python3 tools/docs/reports.py attach artifacts/site artifacts/reports-site/reports artifacts/published-consumer/publication.json
+      - uses: actions/upload-pages-artifact@56afc609e74202658d3ffba0e8f6dda462b719fa # v3.0.1
+        with:
+          path: artifacts/site
+  deploy:
+    needs: [release, production]
+    if: ${{ !cancelled() && needs.production.result == 'success' && github.event_name == 'workflow_run' && github.ref == 'refs/heads/main' }}
+    outputs:
+      page-url: ${{ steps.deployment.outputs.page_url }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    env:
+      RELEASE_VERSION: ${{ needs.release.outputs.version }}
+      RELEASE_TAG: ${{ needs.release.outputs.git-tag }}
+      RELEASE_COMMIT: ${{ needs.release.outputs.commit }}
+    steps:
+      - name: Require published release at current protected main
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          test "$GITHUB_REF" = refs/heads/main
+          test "$GITHUB_EVENT_NAME" = workflow_run
+          test "$GITHUB_REF_PROTECTED" = true
+          python3 - <<'PYCODE'
+          import json, os, re, subprocess
+          version, tag, commit = (os.environ[k] for k in ('RELEASE_VERSION', 'RELEASE_TAG', 'RELEASE_COMMIT'))
+          if not re.fullmatch(r'(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)', version):
+              raise SystemExit('Expected stable release version')
+          if tag != 'v' + version or not re.fullmatch(r'[0-9a-f]{40}', commit) or commit != os.environ['GITHUB_SHA']:
+              raise SystemExit('Release version/tag/commit mismatch')
+          def api(path):
+              return json.loads(subprocess.check_output(['gh', 'api', 'repos/' + os.environ['GITHUB_REPOSITORY'] + '/' + path], text=True))
+          branch = api('branches/main')
+          if branch.get('protected') is not True or branch['commit']['sha'] != commit:
+              raise SystemExit('Release is not current protected main')
+          ref = api('git/ref/tags/' + tag)
+          if ref.get('ref') != 'refs/tags/' + tag:
+              raise SystemExit('Wrong tag ref')
+          obj = ref['object']
+          for _ in range(8):
+              if obj.get('type') != 'tag':
+                  break
+              annotated = api('git/tags/' + obj['sha'])
+              if annotated.get('sha') != obj['sha']:
+                  raise SystemExit('Wrong annotated tag object')
+              obj = annotated['object']
+          if obj.get('type') != 'commit' or obj.get('sha') != commit:
+              raise SystemExit('Tag does not resolve to release commit')
+          release = api('releases/tags/' + tag)
+          if (release.get('tag_name') != tag or release.get('draft') is not False
+                  or release.get('prerelease') is not False
+                  or not isinstance(release.get('published_at'), str) or not release['published_at'].strip()):
+              raise SystemExit('Missing published stable GitHub Release')
+          print('Verified published release', tag, commit)
+          PYCODE
+      - id: deployment
+        uses: actions/deploy-pages@d6db90164ac5ed86f2b6aed7e0febac5b3c0c03e # v4.0.5
+  smoke:
+    name: Published documentation smoke
+    needs: [release, deploy]
+    if: ${{ !cancelled() && needs.deploy.result == 'success' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          ref: ${{ needs.release.outputs.commit }}
+          persist-credentials: false
+      - name: Verify published manual
+        env:
+          PAGE_URL: ${{ needs.deploy.outputs.page-url }}
+          RELEASE_COMMIT: ${{ needs.release.outputs.commit }}
+          RELEASE_VERSION: ${{ needs.release.outputs.version }}
+        run: python3 tools/docs/smoke.py --url "$PAGE_URL" --commit "$RELEASE_COMMIT" --version "$RELEASE_VERSION" --attempts 6 --reports

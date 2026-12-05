@@ -1,1 +1,134 @@
-cat: .github/workflows/verify.yml: No such file or directory
+# SPDX-License-Identifier: Apache-2.0
+# Native fallback: no published development image exists. The scaffold in #1
+# explicitly excludes publication; AGENTS.md records this local exception.
+# Image publication needs separately scoped work before adopting container:.
+name: Verify
+on:
+  pull_request:
+  merge_group:
+    types: [checks_requested]
+  push:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  verify:
+    name: CLI verification
+    runs-on: ubuntu-24.04
+    container:
+      image: ghcr.io/living-proof-labs/livingproof:2.7.5-development@sha256:ad2d7ce4331f5942aaa756c2b4babba1c8a778900641fc3c90b8ac51ccdacaf0
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      checks: write
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Verify shared image toolchain
+        run: |
+          python3 --version
+          uv --version
+          task --version
+      - run: task -t Taskfile.runtime.yml setup
+      - run: task -t Taskfile.runtime.yml verify
+      - name: Publish individual test results
+        id: report
+        if: ${{ !cancelled() && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) }}
+        uses: dorny/test-reporter@a43b3a5f7366b97d083190328d2c652e1a8b6aa2 # v3.0.0
+        with:
+          name: Health evaluator tests
+          path: artifacts/tests.xml
+          reporter: java-junit
+          fail-on-error: true
+          fail-on-empty: true
+      - name: Retain JUnit results
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: junit-${{ github.sha }}
+          path: |
+            artifacts/tests.xml
+            artifacts/install-evidence.json
+          retention-days: 14
+          if-no-files-found: error
+      - name: Summarize results
+        if: ${{ !cancelled() }}
+        env:
+          PASSED: ${{ steps.report.outputs.passed }}
+          FAILED: ${{ steps.report.outputs.failed }}
+          SKIPPED: ${{ steps.report.outputs.skipped }}
+          CHECK_URL: ${{ steps.report.outputs.url }}
+        run: |
+          {
+            echo "Health evaluator tests: passed=$PASSED failed=$FAILED skipped=$SKIPPED"
+            echo "Check: $CHECK_URL"
+            echo "Raw JUnit artifact: junit-$GITHUB_SHA (14 days)."
+            echo "Fork PRs retain artifacts; individual Checks publication is unavailable."
+          } >> "$GITHUB_STEP_SUMMARY"
+  consumer:
+    name: Released Reports Action / Health only
+    needs: verify
+    # Authorized standard consumer contract for trusted same-repository PRs.
+    # github.sha is the tested PR merge revision, not the source-branch head.
+    if: >-
+      (github.event_name == 'push' && github.ref == 'refs/heads/main') ||
+      (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository)
+    permissions:
+      contents: read
+      pull-requests: write
+    uses: Living-Proof-Labs/verification-reports-action/.github/workflows/report.yml@41ff7d6f9b5ea9901c51724d1ec995f5e868abc9 # v3.12.5
+    with:
+      definitions: tests/consumer/*.toml
+      repository: Living-Proof-Labs/livingproof-unitree-g1
+      ref: d554c8243a12849dc7fe8acc1921bb3d4e5239a7 # v2.3.34
+      artifact-name: health-consumer-report
+      media: true
+      comment: ${{ github.event_name == 'pull_request' }}
+      evaluators: Living-Proof-Labs/livingproof-evaluator-health@${{ github.sha }}/livingproof-evaluator.json
+  consumer-proof:
+    name: Health consumer provenance
+    needs: consumer
+    runs-on: ubuntu-24.04
+    container:
+      image: ghcr.io/living-proof-labs/livingproof:2.7.5-development@sha256:ad2d7ce4331f5942aaa756c2b4babba1c8a778900641fc3c90b8ac51ccdacaf0
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: health-consumer-report-plan
+          path: artifacts/consumer-plan
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: health-consumer-report
+          path: artifacts/consumer-report
+      - name: Require this commit's successful Health result and bound recording
+        run: task -t Taskfile.runtime.yml consumer:assert
+      - name: Build report review artifact with the released site action
+        uses: Living-Proof-Labs/verification-reports-action/site@41ff7d6f9b5ea9901c51724d1ec995f5e868abc9 # v3.12.5
+        with:
+          runs-dir: artifacts/consumer-report
+          output-dir: artifacts/consumer-site/reports
+          evaluators: Living-Proof-Labs/livingproof-evaluator-health@${{ github.sha }}/livingproof-evaluator.json
+          restore-history: 'false'
+          upload-artifact: 'true'
+          artifact-name: health-reports-preview
+      - name: Summarize consumer proof
+        run: echo "Health-only consumer proof passed for $GITHUB_SHA. Download health-consumer-report (30 days); no Pages publication." >> "$GITHUB_STEP_SUMMARY"
+  consumer-skip:
+    name: Explain consumer trust boundary
+    needs: verify
+    if: >-
+      !((github.event_name == 'push' && github.ref == 'refs/heads/main') ||
+      (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository))
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+    steps:
+      - run: echo "Consumer smoke runs after Verify on main and trusted same-repository PRs. Fork PRs and merge groups skip the privileged consumer; assertion regressions still run. No pull_request_target or extra secrets." >> "$GITHUB_STEP_SUMMARY"
