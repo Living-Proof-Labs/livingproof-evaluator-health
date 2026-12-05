@@ -147,4 +147,7 @@ class ReportsTests(unittest.TestCase):
             steps[render]["with"]["evaluators"],
             "Living-Proof-Labs/livingproof-evaluator-health@${{ needs.release.outputs.commit }}/livingproof-evaluator.json",
         )
-        self.assertTrue(steps[render]["uses"].endswith("@41ff7d6f9b5ea9901c51724d1ec995f5e868abc9"))
+        self.assertEqual(
+            steps[render]["uses"],
+            "Living-Proof-Labs/verification-reports-action/site@6654bd333a1e9cedb53d06a954860be81d784ccc",
+        )
