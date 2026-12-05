@@ -207,6 +207,8 @@ jobs:
   production:
     needs: [release, assemble]
     if: ${{ !cancelled() && needs.assemble.result == 'success' && github.event_name == 'workflow_run' && github.ref == 'refs/heads/main' }}
+    outputs:
+      history-cutoff: ${{ steps.history.outputs.cutoff }}
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     permissions:
@@ -227,6 +229,10 @@ jobs:
           test "$GITHUB_REF" = refs/heads/main
           test "$GITHUB_EVENT_NAME" = workflow_run
           test "$GITHUB_REF_PROTECTED" = true
+          if [[ -n "${RECOVERY_CUTOFF:-}" ]]; then
+            [[ "$RECOVERY_CUTOFF" =~ ^[0-9]+$ ]]
+            test "$(date -u +%s)" -lt "$RECOVERY_CUTOFF"
+          fi
           python3 - <<'PYCODE'
           import json, os, re, subprocess
           version, tag, commit = (os.environ[k] for k in ('RELEASE_VERSION', 'RELEASE_TAG', 'RELEASE_COMMIT'))
@@ -278,6 +284,20 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: python3 tools/docs/reports.py stage artifacts/published-consumer
+      # Use the same released history verifier as the site action below.
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          repository: Living-Proof-Labs/verification-reports-action
+          ref: 6dc6a4fe77bb786293effe57ca5255a4f336b623 # v6.2.6
+          path: artifacts/history-action
+          sparse-checkout: src
+          persist-credentials: false
+      - name: Admit only the verified legacy Health report if native history is unavailable
+        id: history
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PYTHONPATH: artifacts/history-action/src
+        run: python3 tools/docs/legacy_health_history.py prepare
       - name: Build the public reports section with the released site action
         uses: Living-Proof-Labs/verification-reports-action/site@6dc6a4fe77bb786293effe57ca5255a4f336b623 # v6.2.6
         with:
@@ -285,8 +305,14 @@ jobs:
           output-dir: artifacts/reports-site/reports
           evaluators: Living-Proof-Labs/livingproof-evaluator-health@${{ needs.release.outputs.commit }}/livingproof-evaluator.json
           site-url: https://docs.livingprooflabs.com/livingproof-evaluator-health/
-          restore-history: auto
+          restore-history: ${{ steps.history.outputs.restore }}
           upload-artifact: 'false'
+      - name: Require the original report and live baseline to remain exact
+        if: steps.history.outputs.restore == 'false'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PYTHONPATH: artifacts/history-action/src
+        run: python3 tools/docs/legacy_health_history.py check
       - name: Attach verified reports to the released manual
         run: python3 tools/docs/reports.py attach artifacts/site artifacts/reports-site/reports artifacts/published-consumer/publication.json
       - uses: actions/upload-pages-artifact@56afc609e74202658d3ffba0e8f6dda462b719fa # v3.0.1
@@ -310,6 +336,7 @@ jobs:
       RELEASE_VERSION: ${{ needs.release.outputs.version }}
       RELEASE_TAG: ${{ needs.release.outputs.git-tag }}
       RELEASE_COMMIT: ${{ needs.release.outputs.commit }}
+      RECOVERY_CUTOFF: ${{ needs.production.outputs.history-cutoff }}
     steps:
       - name: Require published release at current protected main
         env:
@@ -319,6 +346,10 @@ jobs:
           test "$GITHUB_REF" = refs/heads/main
           test "$GITHUB_EVENT_NAME" = workflow_run
           test "$GITHUB_REF_PROTECTED" = true
+          if [[ -n "${RECOVERY_CUTOFF:-}" ]]; then
+            [[ "$RECOVERY_CUTOFF" =~ ^[0-9]+$ ]]
+            test "$(date -u +%s)" -lt "$RECOVERY_CUTOFF"
+          fi
           python3 - <<'PYCODE'
           import json, os, re, subprocess
           version, tag, commit = (os.environ[k] for k in ('RELEASE_VERSION', 'RELEASE_TAG', 'RELEASE_COMMIT'))
