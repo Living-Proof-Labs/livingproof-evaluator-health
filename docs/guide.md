@@ -3,11 +3,10 @@
 Use the source checkout with Docker Compose and Task 3.54.0 on Linux:
 
 ```sh
-export LOCAL_UID=$(id -u) LOCAL_GID=$(id -g)
 task setup
 task verify
-docker compose run --rm tooling uv run --locked --no-sync python -m livingproof_evaluator_health --help
-docker compose run --rm tooling uv run --locked --no-sync python -m livingproof_evaluator_health --version
+bash tools/tooling uv run --locked --no-sync python -m livingproof_evaluator_health --help
+bash tools/tooling uv run --locked --no-sync python -m livingproof_evaluator_health --version
 ```
 
 Version prints the installed evaluator version. Run one trial:
@@ -133,7 +132,7 @@ uv pip install --python .candidate-env/bin/python \
 The emitted Health version and wheel digest identify the active registry baseline.
 A candidate install does not prove a future immutable evaluator release.
 
-The tooling image supplies Python 3.12.14, uv 0.12.23 and Task 3.54.0. Dependencies
+The tooling image supplies Python 3.12, uv, and Task. Dependencies
 are locked. Docker uses `.docker-venv`; native development uses `.venv`.
 
 ## Build and inspect the manual

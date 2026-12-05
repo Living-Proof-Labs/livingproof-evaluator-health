@@ -27,10 +27,8 @@ jobs:
       github.repository == 'Living-Proof-Labs/livingproof-evaluator-health' &&
       github.ref == 'refs/heads/main' && github.ref_protected &&
       github.event_name == 'workflow_dispatch' && github.actor == 'github-actions[bot]'
-    # Same documented native fallback as Verify (#1); no publishing identity in this job.
+    # Authenticate on the host; archive execution receives no GitHub token.
     runs-on: ubuntu-24.04
-    container:
-      image: ghcr.io/living-proof-labs/livingproof:2.7.5-development@sha256:ad2d7ce4331f5942aaa756c2b4babba1c8a778900641fc3c90b8ac51ccdacaf0
     timeout-minutes: 10
     permissions:
       actions: read
@@ -44,7 +42,7 @@ jobs:
           persist-credentials: false
           fetch-depth: 0
           fetch-tags: true
-      - name: Authenticate and test the original immutable release files
+      - name: Authenticate and stage the original immutable release files
         id: stage
         env:
           GH_TOKEN: ${{ github.token }}
@@ -53,8 +51,13 @@ jobs:
           RELEASE_RUN_ID: ${{ inputs.release_run_id }}
           RELEASE_RUN_ATTEMPT: ${{ inputs.release_run_attempt }}
         run: >-
-          python3 tools/release/pypi.py "$TAG" pypi-dist prepare
+          python3 tools/release/pypi.py "$TAG" pypi-dist stage
           "$SOURCE_SHA" "$RELEASE_RUN_ID" "$RELEASE_RUN_ATTEMPT"
+      - name: Clean-install both original archives in the shared image
+        env:
+          TAG: ${{ inputs.release_tag }}
+          CHECKSUMS: ${{ steps.stage.outputs.checksums }}
+        run: bash tools/tooling -e CHECKSUMS python3 tools/release/pypi.py "$TAG" pypi-dist verify-staged
       - name: Check metadata against the uploader runtime
         uses: Living-Proof-Labs/collaboration-guidelines/.github/actions/check-pypi-metadata@75fd9fa12193002657426e4dcd61611e1efa41f5 # v9.15.0
         with:

@@ -47,16 +47,15 @@ missing evidence, and reproduction limits.
 On a Linux host with Docker Compose and Task 3.54.0:
 
 ```sh
-export LOCAL_UID=$(id -u) LOCAL_GID=$(id -g)
 task setup
 task verify
-docker compose run --rm tooling uv run --locked --no-sync python -m livingproof_evaluator_health --help
-docker compose run --rm tooling uv run --locked --no-sync python -m livingproof_evaluator_health --version
+bash tools/tooling uv run --locked --no-sync python -m livingproof_evaluator_health --help
+bash tools/tooling uv run --locked --no-sync python -m livingproof_evaluator_health --version
 ```
 
-Docker supplies Python 3.12.14, uv 0.12.23, and Task 3.54.0. The checkout is
+Docker supplies Python 3.12, uv, and Task. The checkout is
 mounted with your user ID; `.docker-venv` holds container dependencies separately
-from a native `.venv`. Export the IDs above for all Docker tasks.
+from a native `.venv`.
 
 In an environment already providing those exact versions:
 

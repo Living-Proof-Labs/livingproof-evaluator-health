@@ -15,10 +15,10 @@ health verdicts, grading, Action registration (#30), or report UI.
 
 ## Local overrides
 
-For this initial scaffold, defer the shared published tooling image, released
-Docker quickstart requirements. The scaffold release automation is required by issue #3.
-Documentation publication is authorized only through reviewed protected main. Use local Docker tooling
-and the documented native CI fallback. No evaluator functionality is implied by a scaffold release.
+Use the shared published tooling image for local and CI Python checks and package
+verification. The scaffold release automation is required by issue #3.
+Documentation publication is authorized only through reviewed protected main.
+No evaluator functionality is implied by a scaffold release.
 Settings, fleet registration, and board work are managed separately under #1.
 
 Documentation follows the v9.9.12 documentation recipe with PR preview artifacts and protected-main Pages publication.

@@ -33,11 +33,8 @@ jobs:
       CANDIDATE_PACKAGE_VERSION: ${{ needs.candidate.outputs.pep440-version }}
       CANDIDATE_COMMIT: ${{ needs.candidate.outputs.commit }}
       PR_NUMBER: ${{ github.event.pull_request.number }}
-    # Same native fallback as Verify: image publication is outside scaffold #1.
     # PRs produce review artifacts only. Pages artifacts are limited to main.
     runs-on: ubuntu-24.04
-    container:
-      image: ghcr.io/living-proof-labs/livingproof:2.7.5-development@sha256:ad2d7ce4331f5942aaa756c2b4babba1c8a778900641fc3c90b8ac51ccdacaf0
     timeout-minutes: 10
     steps:
       - name: Require successful shared PR candidate
@@ -56,14 +53,15 @@ jobs:
           fetch-depth: 0
       - name: Verify shared image toolchain
         run: |
-          python3 --version
-          uv --version
-          task --version
-      - run: task -t Taskfile.runtime.yml docs:setup
-      - run: task -t Taskfile.runtime.yml verify
-      - run: task -t Taskfile.runtime.yml docs:test
-      - run: task -t Taskfile.runtime.yml docs:build
-      - run: task -t Taskfile.runtime.yml docs:verify
+          bash tools/tooling sh -ec 'python3 --version; uv --version; task --version'
+      - run: bash tools/tooling task -t Taskfile.runtime.yml docs:setup
+      - run: bash tools/tooling task -t Taskfile.runtime.yml verify
+      - run: bash tools/tooling task -t Taskfile.runtime.yml docs:test
+      - run: >-
+          bash tools/tooling -e DOCS_KIND -e MANUAL_VERSION -e CANDIDATE_PACKAGE_VERSION
+          -e CANDIDATE_COMMIT -e PR_NUMBER -e GITHUB_RUN_NUMBER -e GITHUB_RUN_ATTEMPT
+          -e GITHUB_RUN_ID task -t Taskfile.runtime.yml docs:build
+      - run: bash tools/tooling task -t Taskfile.runtime.yml docs:verify
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         id: preview
         with:
@@ -107,10 +105,7 @@ jobs:
       github.ref == 'refs/heads/main' && github.ref_protected && github.event_name == 'workflow_run' &&
       needs.release.outputs.commit == github.sha && needs.release.outputs.version != '' &&
       needs.release.outputs.git-tag == format('v{0}', needs.release.outputs.version)
-    # Same documented native fallback as Verify; the development image is tracked separately (#1).
     runs-on: ubuntu-24.04
-    container:
-      image: ghcr.io/living-proof-labs/livingproof:2.7.5-development@sha256:ad2d7ce4331f5942aaa756c2b4babba1c8a778900641fc3c90b8ac51ccdacaf0
     timeout-minutes: 10
     permissions:
       contents: read
@@ -127,7 +122,7 @@ jobs:
           TAG: ${{ needs.release.outputs.git-tag }}
         run: |
           test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
-          python3 tools/release/pypi.py "$TAG" dist package
+          bash tools/tooling python3 tools/release/pypi.py "$TAG" dist package
       - name: Retain the tested distributions and their checksums
         id: packages
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
@@ -269,21 +264,16 @@ jobs:
           ref: ${{ needs.release.outputs.commit }}
           persist-credentials: false
           fetch-depth: 0
-      - uses: astral-sh/setup-uv@d4b2f3b6ecc6e67c4457f6d3e41ec42d3d0fcb86 # v5.4.2
-        with:
-          version: "0.12.23"
-          python-version: "3.12.14"
-      - uses: go-task/setup-task@a00fbb05ce67b35648be3c78cbc9fd85354c757e # v2.2.0
-        with:
-          version: "3.54.0"
-      - run: task -t Taskfile.runtime.yml docs:setup
-      - run: uv sync --locked --group docs --reinstall-package livingproof-evaluator-health
+      - run: bash tools/tooling task -t Taskfile.runtime.yml docs:setup
+      - run: bash tools/tooling uv sync --locked --no-python-downloads --group docs --reinstall-package livingproof-evaluator-health
       - name: Verify real released CLI metadata
         run: |
-          test "$(uv run --locked --no-sync python -m livingproof_evaluator_health --version)" = "livingproof-evaluator-health $RELEASE_VERSION"
-          uv run --locked --no-sync python -m livingproof_evaluator_health --help
-      - run: task -t Taskfile.runtime.yml docs:build
-      - run: task -t Taskfile.runtime.yml docs:verify
+          test "$(bash tools/tooling uv run --locked --no-sync --no-python-downloads python -m livingproof_evaluator_health --version)" = "livingproof-evaluator-health $RELEASE_VERSION"
+          bash tools/tooling uv run --locked --no-sync --no-python-downloads python -m livingproof_evaluator_health --help
+      - run: >-
+          bash tools/tooling -e DOCS_KIND -e MANUAL_VERSION -e RELEASE_VERSION -e RELEASE_TAG
+          -e RELEASE_COMMIT task -t Taskfile.runtime.yml docs:build
+      - run: bash tools/tooling task -t Taskfile.runtime.yml docs:verify
       - name: Verify and stage the released main consumer artifacts
         env:
           GH_TOKEN: ${{ github.token }}

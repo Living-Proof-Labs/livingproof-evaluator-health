@@ -1,0 +1,12 @@
+#!/bin/bash
+# SPDX-License-Identifier: Apache-2.0
+# Run repository commands with the image toolchain as the workspace owner.
+set -eu
+args=(run --rm)
+if [[ ! -t 0 || ! -t 1 ]]; then args+=(-T); fi
+while [[ ${1:-} == -e ]]; do
+    args+=(-e "$2")
+    shift 2
+done
+export LOCAL_UID=$(id -u) LOCAL_GID=$(id -g)
+exec docker compose "${args[@]}" tooling "$@"

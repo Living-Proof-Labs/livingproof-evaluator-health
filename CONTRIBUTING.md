@@ -13,11 +13,10 @@ media provenance, missing/empty evidence and malformed-input refusals. Reports g
 through GitHub Checks for same-repository pull requests. Forks retain artifacts
 but cannot publish Checks with a read-only token.
 
-CI uses the documented native fallback until image publication is separately
-scoped. Only Linux amd64 is initially verified; arm64, macOS, Windows, hosted
-development containers, and CI report presentation require separate verification.
-The Dockerfile includes amd64 and arm64 Task binaries but that does not establish
-arm64 runtime support. The evaluator release uses shared semantic-release after verification of protected main.
+CI and local Compose use the same digest-pinned Living Proof development image.
+Hosted verification currently runs on Linux amd64; arm64, macOS, Windows and
+hosted development containers require separate verification. The evaluator
+release uses shared semantic-release after verification of protected main.
 Production documentation requires that published release.
 
 Before merge, obtain the required independent verification of the documented

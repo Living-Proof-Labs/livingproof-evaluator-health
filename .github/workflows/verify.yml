@@ -1,7 +1,4 @@
 # SPDX-License-Identifier: Apache-2.0
-# Native fallback: no published development image exists. The scaffold in #1
-# explicitly excludes publication; AGENTS.md records this local exception.
-# Image publication needs separately scoped work before adopting container:.
 name: Verify
 on:
   pull_request:
@@ -15,8 +12,6 @@ jobs:
   verify:
     name: CLI verification
     runs-on: ubuntu-24.04
-    container:
-      image: ghcr.io/living-proof-labs/livingproof:2.7.5-development@sha256:ad2d7ce4331f5942aaa756c2b4babba1c8a778900641fc3c90b8ac51ccdacaf0
     timeout-minutes: 10
     permissions:
       contents: read
@@ -28,11 +23,9 @@ jobs:
           fetch-depth: 0
       - name: Verify shared image toolchain
         run: |
-          python3 --version
-          uv --version
-          task --version
-      - run: task -t Taskfile.runtime.yml setup
-      - run: task -t Taskfile.runtime.yml verify
+          bash tools/tooling sh -ec 'python3 --version; uv --version; task --version'
+      - run: bash tools/tooling task -t Taskfile.runtime.yml setup
+      - run: bash tools/tooling task -t Taskfile.runtime.yml verify
       - name: Publish individual test results
         id: report
         if: ${{ !cancelled() && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) }}
@@ -91,8 +84,6 @@ jobs:
     name: Health consumer provenance
     needs: consumer
     runs-on: ubuntu-24.04
-    container:
-      image: ghcr.io/living-proof-labs/livingproof:2.7.5-development@sha256:ad2d7ce4331f5942aaa756c2b4babba1c8a778900641fc3c90b8ac51ccdacaf0
     timeout-minutes: 10
     permissions:
       contents: read
@@ -109,7 +100,7 @@ jobs:
           name: health-consumer-report
           path: artifacts/consumer-report
       - name: Require this commit's successful Health result and bound recording
-        run: task -t Taskfile.runtime.yml consumer:assert
+        run: bash tools/tooling -e GITHUB_SHA task -t Taskfile.runtime.yml consumer:assert
       - name: Build report review artifact with the released site action
         uses: Living-Proof-Labs/verification-reports-action/site@41ff7d6f9b5ea9901c51724d1ec995f5e868abc9 # v3.12.5
         with:
