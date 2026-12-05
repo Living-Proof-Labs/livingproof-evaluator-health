@@ -130,3 +130,32 @@ def test_rejects_a_successful_assembly_from_a_different_attempt(github):
     ]
     with pytest.raises(ValueError, match="exact successful assembly attempt"):
         release.authenticate(TAG, SHA, "20", "2", "14")
+
+
+@pytest.mark.parametrize("mutation", ["none", "before", "during"])
+def test_verify_staged_keeps_the_stage_checksums(tmp_path, monkeypatch, mutation):
+    files = [tmp_path / name for name in release.names(TAG)]
+    for path in files:
+        path.write_bytes(b"original")
+    manifest = release.checksums(tmp_path, release.names(TAG))
+    monkeypatch.setattr(release, "verify_metadata", lambda *_: None)
+    calls = []
+
+    def smoke(directory, tag):
+        calls.append((directory, tag))
+        if mutation == "during":
+            files[0].write_bytes(b"modified")
+
+    monkeypatch.setattr(release, "smoke", smoke)
+    if mutation == "before":
+        files[0].write_bytes(b"modified")
+        with pytest.raises(ValueError, match="staged bytes differ"):
+            release.verify_staged(TAG, tmp_path, manifest)
+        assert calls == []
+    elif mutation == "during":
+        with pytest.raises(ValueError, match="asset bytes changed during preparation"):
+            release.verify_staged(TAG, tmp_path, manifest)
+        assert calls == [(tmp_path, TAG)]
+    else:
+        release.verify_staged(TAG, tmp_path, manifest.removesuffix("\n"))
+        assert calls == [(tmp_path, TAG)]

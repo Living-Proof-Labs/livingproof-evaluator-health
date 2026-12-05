@@ -3,11 +3,10 @@
 Use the source checkout with Docker Compose and Task 3.54.0 on Linux:
 
 ```sh
-export LOCAL_UID=$(id -u) LOCAL_GID=$(id -g)
 task setup
 task verify
-docker compose run --rm tooling uv run --locked --no-sync python -m livingproof_evaluator_health --help
-docker compose run --rm tooling uv run --locked --no-sync python -m livingproof_evaluator_health --version
+bash tools/tooling uv run --locked --no-sync python -m livingproof_evaluator_health --help
+bash tools/tooling uv run --locked --no-sync python -m livingproof_evaluator_health --version
 ```
 
 Version prints the installed evaluator version. Run one trial:
@@ -82,7 +81,7 @@ no interpolation, morphology rule, threshold, grade or healthy verdict.
 
 ## Install the released source in isolation
 
-Use Python 3.12.14 and uv 0.12.23 in a new working directory. This verified
+Use Python 3.12 and uv 0.12.23 in a new working directory. This verified
 example installs immutable release **v1.1.0**, whose tag resolves to
 `3d0b4b211d93ea2b559ed08e65dbc31217e18015`. The normal release workflow publishes
 GitHub source releases, not evaluator wheel assets.
@@ -94,7 +93,7 @@ from a checkout of that release. Then run this block from the new working direct
 
 <!-- released-source-install:start -->
 ```sh
-uv venv --python 3.12.14 .health-env
+uv venv --python 3.12 .health-env
 uv pip install --python .health-env/bin/python \
   'livingproof-evaluator-health @ git+https://github.com/Living-Proof-Labs/livingproof-evaluator-health.git@3d0b4b211d93ea2b559ed08e65dbc31217e18015'
 .health-env/bin/python -m livingproof_evaluator_health --version
@@ -124,7 +123,7 @@ The candidate resolves Health 1.5.9 and Common 1.0.56 from PyPI.
 Use a separate environment and replace `VERSION` below with the built filename:
 
 ```sh
-uv venv --python 3.12.14 .candidate-env
+uv venv --python 3.12 .candidate-env
 uv pip install --python .candidate-env/bin/python \
   ./dist/livingproof_evaluator_health-VERSION-py3-none-any.whl
 .candidate-env/bin/python -m livingproof_evaluator_health --version
@@ -133,7 +132,7 @@ uv pip install --python .candidate-env/bin/python \
 The emitted Health version and wheel digest identify the active registry baseline.
 A candidate install does not prove a future immutable evaluator release.
 
-The tooling image supplies Python 3.12.14, uv 0.12.23 and Task 3.54.0. Dependencies
+The tooling image supplies Python 3.12, uv, and Task. Dependencies
 are locked. Docker uses `.docker-venv`; native development uses `.venv`.
 
 ## Build and inspect the manual

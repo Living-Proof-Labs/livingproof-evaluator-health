@@ -272,7 +272,7 @@ def verify_assets(directory, tag, assets):
     return manifest
 
 
-def prepare(tag, source, run_id, run_attempt, directory):
+def stage(tag, source, run_id, run_attempt, directory):
     assets = authenticate(tag, source, run_id, run_attempt, os.environ["GITHUB_REPOSITORY_ID"])
     require(
         run("git", "rev-parse", f"refs/tags/{tag}^{{commit}}") == source,
@@ -298,12 +298,16 @@ def prepare(tag, source, run_id, run_attempt, directory):
         directory.mkdir()
         for name in names(tag):
             shutil.copyfile(original / name, directory / name)
-        os.environ.pop("GH_TOKEN", None)
-        verify_metadata(directory, tag)
-        smoke(directory, tag)
-        require(verify_pair(directory, tag) == manifest, "asset bytes changed during preparation")
     with Path(os.environ["GITHUB_OUTPUT"]).open("a") as output:
         output.write(f"checksums<<PACKAGE_SHA256SUMS\n{manifest}PACKAGE_SHA256SUMS\n")
+
+
+def verify_staged(tag, directory, expected):
+    expected = expected.removesuffix("\n") + "\n"
+    require(verify_pair(directory, tag) == expected, "staged bytes differ from the release")
+    verify_metadata(directory, tag)
+    smoke(directory, tag)
+    require(verify_pair(directory, tag) == expected, "asset bytes changed during preparation")
 
 
 def main():
@@ -312,7 +316,8 @@ def main():
     parser.add_argument("directory", type=Path)
     commands = parser.add_subparsers(dest="command", required=True)
     commands.add_parser("package", help="build and test one exact tagged release")
-    receiver = commands.add_parser("prepare", help="authenticate and stage original release bytes")
+    receiver = commands.add_parser("stage", help="authenticate and stage original release bytes")
+    commands.add_parser("verify-staged", help="clean-install the exact staged release archives")
     receiver.add_argument("source")
     receiver.add_argument("run_id")
     receiver.add_argument("run_attempt")
@@ -320,8 +325,10 @@ def main():
     args = parser.parse_args()
     if args.command == "package":
         package(args.tag, args.directory.resolve())
+    elif args.command == "stage":
+        stage(args.tag, args.source, args.run_id, args.run_attempt, args.directory.resolve())
     else:
-        prepare(args.tag, args.source, args.run_id, args.run_attempt, args.directory.resolve())
+        verify_staged(args.tag, args.directory.resolve(), os.environ["CHECKSUMS"])
 
 
 if __name__ == "__main__":
