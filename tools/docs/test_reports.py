@@ -142,12 +142,14 @@ class ReportsTests(unittest.TestCase):
         self.assertLess(stage, render)
         self.assertLess(render, attach)
         self.assertLess(attach, upload)
-        self.assertEqual(steps[render]["with"]["restore-history"], "auto")
+        self.assertEqual(
+            steps[render]["with"]["restore-history"], "${{ steps.history.outputs.restore }}"
+        )
         self.assertEqual(
             steps[render]["with"]["evaluators"],
             "Living-Proof-Labs/livingproof-evaluator-health@${{ needs.release.outputs.commit }}/livingproof-evaluator.json",
         )
         self.assertEqual(
             steps[render]["uses"],
-            "Living-Proof-Labs/verification-reports-action/site@6dc6a4fe77bb786293effe57ca5255a4f336b623",
+            "Living-Proof-Labs/verification-reports-action/site@eccf43c4320415819b999fa626e3d33b1253600f",
         )
