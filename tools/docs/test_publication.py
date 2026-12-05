@@ -29,7 +29,7 @@ class PublicationTest(unittest.TestCase):
         self.assertEqual(jobs["release"]["needs"], "release-ready")
         self.assertEqual(
             jobs["release"]["uses"],
-            "Living-Proof-Labs/collaboration-guidelines/.github/workflows/semantic-release.yml@v9.21.0",
+            "Living-Proof-Labs/collaboration-guidelines/.github/workflows/semantic-release.yml@v9.21.1",
         )
         self.assertEqual(jobs["release"]["with"], {"draft-release": "true"})
         self.assertEqual(jobs["package"]["needs"], "release")
