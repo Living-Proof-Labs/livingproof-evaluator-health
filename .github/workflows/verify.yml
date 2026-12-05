@@ -26,6 +26,42 @@ jobs:
           bash tools/tooling sh -ec 'python3 --version; uv --version; task --version'
       - run: bash tools/tooling task -t Taskfile.runtime.yml setup
       - run: bash tools/tooling task -t Taskfile.runtime.yml verify
+      - name: Build candidate wheel and source archive in the shared image
+        run: |
+          test ! -e pypi-dist
+          bash tools/tooling uv --no-config build --no-create-gitignore --out-dir pypi-dist
+      - name: Check metadata against the uploader runtime in the shared image
+        uses: ./.github/actions/check-release-metadata
+      - name: Require the same checker to reject invalid wheel metadata
+        run: |
+          trap 'rm -rf pypi-dist' EXIT
+          bash tools/tooling python3 - <<'PYFIXTURE'
+          import re
+          from pathlib import Path
+          from zipfile import ZipFile
+
+          wheel, = Path("pypi-dist").glob("*.whl")
+          copy = wheel.with_suffix(".fixture")
+          with ZipFile(wheel) as original, ZipFile(copy, "w") as fixture:
+              metadata, = (name for name in original.namelist() if name.endswith(".dist-info/METADATA"))
+              for member in original.infolist():
+                  raw = original.read(member)
+                  if member.filename == metadata:
+                      raw, count = re.subn(rb"(?m)^Metadata-Version: [^\r\n]+", b"Metadata-Version: 9.9", raw)
+                      if count != 1:
+                          raise ValueError("Expected one Metadata-Version field in candidate wheel")
+                  fixture.writestr(member, raw)
+          copy.replace(wheel)
+          PYFIXTURE
+          log="$RUNNER_TEMP/health-invalid-metadata.log"
+          if bash tools/release/check-pypi-metadata.sh >"$log" 2>&1; then
+            cat "$log"
+            echo "The strict checker accepted Metadata-Version 9.9." >&2
+            exit 1
+          fi
+          cat "$log"
+          grep -F "InvalidDistribution:" "$log"
+          grep -F "'9.9'" "$log"
       - name: Publish individual test results
         id: report
         if: ${{ !cancelled() && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) }}

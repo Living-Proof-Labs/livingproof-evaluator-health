@@ -1,0 +1,20 @@
+# SPDX-License-Identifier: Apache-2.0
+name: Check release metadata in the shared image
+description: Run the pinned strict metadata checker without publication credentials
+runs:
+  using: composite
+  steps:
+    - name: Check out the pinned uploader metadata checker
+      uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      with:
+        repository: Living-Proof-Labs/collaboration-guidelines
+        ref: f5b701c5d4dcad7c51f48bc8b4e5544e04a5b7d0 # v9.21.0
+        path: .release-checker
+        persist-credentials: false
+        sparse-checkout: |
+          .github/actions/check-pypi-metadata/check.mjs
+          .github/actions/check-pypi-metadata/uploader-constraints.txt
+        sparse-checkout-cone-mode: false
+    - name: Check metadata against the uploader runtime in the shared image
+      shell: bash
+      run: bash tools/release/check-pypi-metadata.sh
