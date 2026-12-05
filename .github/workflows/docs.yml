@@ -229,10 +229,6 @@ jobs:
           test "$GITHUB_REF" = refs/heads/main
           test "$GITHUB_EVENT_NAME" = workflow_run
           test "$GITHUB_REF_PROTECTED" = true
-          if [[ -n "${RECOVERY_CUTOFF:-}" ]]; then
-            [[ "$RECOVERY_CUTOFF" =~ ^[0-9]+$ ]]
-            test "$(date -u +%s)" -lt "$RECOVERY_CUTOFF"
-          fi
           python3 - <<'PYCODE'
           import json, os, re, subprocess
           version, tag, commit = (os.environ[k] for k in ('RELEASE_VERSION', 'RELEASE_TAG', 'RELEASE_COMMIT'))
@@ -265,6 +261,10 @@ jobs:
               raise SystemExit('Missing published stable GitHub Release')
           print('Verified published release', tag, commit)
           PYCODE
+          if [[ -n "${RECOVERY_CUTOFF:-}" ]]; then
+            [[ "$RECOVERY_CUTOFF" =~ ^[0-9]+$ ]]
+            test "$(date -u +%s)" -lt "$RECOVERY_CUTOFF"
+          fi
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           ref: ${{ needs.release.outputs.commit }}
@@ -346,10 +346,6 @@ jobs:
           test "$GITHUB_REF" = refs/heads/main
           test "$GITHUB_EVENT_NAME" = workflow_run
           test "$GITHUB_REF_PROTECTED" = true
-          if [[ -n "${RECOVERY_CUTOFF:-}" ]]; then
-            [[ "$RECOVERY_CUTOFF" =~ ^[0-9]+$ ]]
-            test "$(date -u +%s)" -lt "$RECOVERY_CUTOFF"
-          fi
           python3 - <<'PYCODE'
           import json, os, re, subprocess
           version, tag, commit = (os.environ[k] for k in ('RELEASE_VERSION', 'RELEASE_TAG', 'RELEASE_COMMIT'))
@@ -382,6 +378,10 @@ jobs:
               raise SystemExit('Missing published stable GitHub Release')
           print('Verified published release', tag, commit)
           PYCODE
+          if [[ -n "${RECOVERY_CUTOFF:-}" ]]; then
+            [[ "$RECOVERY_CUTOFF" =~ ^[0-9]+$ ]]
+            test "$(date -u +%s)" -lt "$RECOVERY_CUTOFF"
+          fi
       - id: deployment
         uses: actions/deploy-pages@d6db90164ac5ed86f2b6aed7e0febac5b3c0c03e # v4.0.5
   smoke:

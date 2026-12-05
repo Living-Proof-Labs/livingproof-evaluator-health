@@ -35,9 +35,12 @@ class LegacyHealthHistoryTest(unittest.TestCase):
             jobs["deploy"]["env"]["RECOVERY_CUTOFF"],
             "${{ needs.production.outputs.history-cutoff }}",
         )
-        self.assertIn(
-            'test "$(date -u +%s)" -lt "$RECOVERY_CUTOFF"', jobs["deploy"]["steps"][0]["run"]
+        guard = jobs["deploy"]["steps"][0]["run"]
+        self.assertGreater(
+            guard.index('test "$(date -u +%s)" -lt "$RECOVERY_CUTOFF"'),
+            guard.index("Verified published release"),
         )
+        self.assertIn("actions/deploy-pages@", jobs["deploy"]["steps"][1]["uses"])
         (check,) = [s for s in steps if "legacy_health_history.py check" in s.get("run", "")]
         self.assertEqual(check["if"], "steps.history.outputs.restore == 'false'")
         self.assertLess(
@@ -79,6 +82,58 @@ class LegacyHealthHistoryTest(unittest.TestCase):
         ):
             with self.assertRaisesRegex(SiteError, "API unavailable"):
                 history.prepare(env)
+
+    def test_expired_listed_artifact_is_the_exact_legacy_fallback(self):
+        class SiteError(Exception):
+            pass
+
+        expires = (
+            "The last successfully deployed Pages artifact (15294557604, "
+            "2026-11-29T04:09:13Z) has expired; restoring would drop the published run history."
+        )
+        env = {"GH_TOKEN": "fixture", "GITHUB_RUN_ID": "42"}
+        for identifier, allowed in (("15294557604", True), ("99999999999", False)):
+
+            def restore(*args, **kwargs):
+                raise SiteError(expires.replace("15294557604", identifier))
+
+            with patch.dict(
+                sys.modules,
+                {"reports_restore": SimpleNamespace(SiteError=SiteError, restore=restore)},
+            ):
+                with tempfile.TemporaryDirectory() as tmp:
+                    target = Path(tmp) / "new" / "reports"
+                    with (
+                        patch.object(history, "REPORTS", target),
+                        patch.object(history, "require_current_run") as bind,
+                        patch.object(history, "stage") as stage,
+                    ):
+                        if allowed:
+                            self.assertEqual(history.prepare(env), "false")
+                            bind.assert_called_once_with(env)
+                            stage.assert_called_once()
+                        else:
+                            with self.assertRaises(SiteError):
+                                history.prepare(env)
+                            bind.assert_not_called()
+                            stage.assert_not_called()
+
+    def test_missing_live_markers_never_mean_no_history_for_an_existing_deployment(self):
+        class SiteError(Exception):
+            pass
+
+        helpers = SimpleNamespace(SiteError=SiteError, restore=lambda *a, **kw: None)
+        env = {"GH_TOKEN": "fixture", "GITHUB_RUN_ID": "42"}
+        with patch.dict(sys.modules, {"reports_restore": helpers}):
+            with patch.object(history, "stage") as stage:
+                with patch.object(
+                    history, "current_deployment", return_value=history.EXPECTED_DEPLOY
+                ):
+                    with self.assertRaisesRegex(ValueError, "previously deployed"):
+                        history.prepare(env)
+                with patch.object(history, "current_deployment", return_value=None):
+                    self.assertEqual(history.prepare(env), "auto")
+                stage.assert_not_called()
 
     def test_expired_recovery_writes_nothing_even_if_old_source_is_available(self):
         with tempfile.TemporaryDirectory() as tmp:

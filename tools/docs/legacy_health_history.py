@@ -101,7 +101,8 @@ def current_deployment(token=None):
     result = last_deployment(
         REPO, token, "https://api.github.com", "main", None, "deploy", ".github/workflows/docs.yml"
     )
-    require(result is not None, "missing official deployment")
+    if result is None:
+        return None
     run, repository = result
     return (
         repository,
@@ -277,30 +278,52 @@ def require_current_run(env):
     return staged["verify_run"]
 
 
+def native_history_absent(error):
+    """Recognize only v6.2.6's exact absence cases for the approved baseline."""
+    return (
+        re.fullmatch(
+            r"No earlier github-pages artifact on main \([^\r\n)]+\), but "
+            + re.escape(BASE + "reports/site.json")
+            + r" is live: the artifact probably expired\. Refusing to publish "
+            r"a site without its run history; run with reset-history to start anew\.",
+            str(error),
+        )
+        is not None
+        or re.fullmatch(
+            r"The last successfully deployed Pages artifact \(15294557604, [0-9T:.+Z-]+\) "
+            r"has expired; restoring would drop the published run history\.",
+            str(error),
+        )
+        is not None
+    )
+
+
 def prepare(env):
     from reports_restore import SiteError, restore
 
+    token = env["GH_TOKEN"]
     action_options = dict(
         repository=REPO,
-        token=env["GH_TOKEN"],
+        token=token,
         site_url=BASE,
         current_run=int(env["GITHUB_RUN_ID"]),
         dry_run=True,
     )
     with TemporaryDirectory() as tmp:
         try:
-            restore(Path(tmp), **action_options)
+            native = restore(Path(tmp), **action_options)
         except SiteError as error:
-            message = str(error)
-            known_absence = message.startswith("No earlier github-pages artifact on main")
-            live_absence = known_absence and BASE + "reports/site.json is live" in message
-            if not (
-                live_absence
-                or message
-                == "Last deployed Pages artifact expired; no authenticated backup recovered"
-            ):
+            if not native_history_absent(error):
                 raise
         else:
+            if isinstance(native, dict) and type(native.get("id")) is int and native["id"] > 0:
+                return "auto"
+            require(native is None, "unexpected native history probe result")
+            # Two missing markers say nothing about a known successful deployment.
+            require(
+                current_deployment(token) is None,
+                "native history probe returned no history for a previously deployed site",
+            )
             return "auto"
     require_current_run(env)
     REPORTS.parent.mkdir(parents=True, exist_ok=True)
