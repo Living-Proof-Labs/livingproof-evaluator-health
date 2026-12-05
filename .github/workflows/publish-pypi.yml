@@ -58,10 +58,19 @@ jobs:
           TAG: ${{ inputs.release_tag }}
           CHECKSUMS: ${{ steps.stage.outputs.checksums }}
         run: bash tools/tooling -e CHECKSUMS python3 tools/release/pypi.py "$TAG" pypi-dist verify-staged
-      - name: Check metadata against the uploader runtime
-        uses: Living-Proof-Labs/collaboration-guidelines/.github/actions/check-pypi-metadata@75fd9fa12193002657426e4dcd61611e1efa41f5 # v9.15.0
+      - name: Check out the pinned uploader metadata checker
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
-          packages-dir: pypi-dist/
+          repository: Living-Proof-Labs/collaboration-guidelines
+          ref: 75fd9fa12193002657426e4dcd61611e1efa41f5 # v9.15.0
+          path: .release-checker
+          persist-credentials: false
+          sparse-checkout: |
+            .github/actions/check-pypi-metadata/check.mjs
+            .github/actions/check-pypi-metadata/uploader-constraints.txt
+          sparse-checkout-cone-mode: false
+      - name: Check metadata against the uploader runtime in the shared image
+        run: bash tools/release/check-pypi-metadata.sh
       - name: Retain only passing distributions
         id: retain
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
