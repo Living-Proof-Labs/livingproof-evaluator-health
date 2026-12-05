@@ -145,7 +145,10 @@ def test_workflow_trust_boundary_and_lock():
     assert "comment: ${{ github.event_name == 'pull_request' }}" in consumer_job
     assert "github.event.pull_request.head.repo.full_name == github.repository" in consumer_job
     assert "@${{ github.sha }}/livingproof-evaluator.json" in consumer_job
-    assert "@41ff7d6f9b5ea9901c51724d1ec995f5e868abc9" in consumer_job
+    assert (
+        "    uses: Living-Proof-Labs/verification-reports-action/.github/workflows/report.yml"
+        "@6654bd333a1e9cedb53d06a954860be81d784ccc # v3.13.4"
+    ) in consumer_job.splitlines()
     assert "pull_request_target:" not in workflow
     assert "secrets: inherit" not in workflow
     proof = workflow.split("\n  consumer-proof:\n")[1].split("\n  consumer-skip:")[0]
