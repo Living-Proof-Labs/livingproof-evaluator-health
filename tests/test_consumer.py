@@ -4,6 +4,7 @@
 import hashlib
 import importlib.util
 import json
+import re
 from pathlib import Path
 
 import pytest
@@ -145,14 +146,20 @@ def test_workflow_trust_boundary_and_lock():
     assert "comment: ${{ github.event_name == 'pull_request' }}" in consumer_job
     assert "github.event.pull_request.head.repo.full_name == github.repository" in consumer_job
     assert "@${{ github.sha }}/livingproof-evaluator.json" in consumer_job
-    assert (
-        "    uses: Living-Proof-Labs/verification-reports-action/.github/workflows/report.yml"
-        "@eccf43c4320415819b999fa626e3d33b1253600f # v6.2.8"
-    ) in consumer_job.splitlines()
+    (pin,) = re.findall(
+        r"(?m)^    uses: Living-Proof-Labs/verification-reports-action/"
+        r"\.github/workflows/report\.yml@([0-9a-f]{40})(?: +#.*)?$",
+        consumer_job,
+    )
     assert "pull_request_target:" not in workflow
     assert "secrets: inherit" not in workflow
     proof = workflow.split("\n  consumer-proof:\n")[1].split("\n  consumer-skip:")[0]
     assert "pull-requests: write" not in proof
+    assert re.findall(
+        r"(?m)^        uses: Living-Proof-Labs/verification-reports-action/site@"
+        r"([0-9a-f]{40})(?: +#.*)?$",
+        proof,
+    ) == [pin]
     lock = json.loads(
         (ROOT / "tests/consumer/unitree-g1-stock-mujoco-hallway.lock.json").read_bytes()
     )

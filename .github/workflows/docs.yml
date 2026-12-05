@@ -284,11 +284,17 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: python3 tools/docs/reports.py stage artifacts/published-consumer
-      # Use the same released history verifier as the site action below.
+      # Resolve the static Site pin from this executing protected workflow revision.
+      - name: Select the matching history helper revision
+        id: reports-pin
+        run: |
+          pin="$(bash tools/tooling -e GITHUB_WORKFLOW_SHA -e GITHUB_WORKFLOW_REF -e RELEASE_COMMIT uv run --locked --no-sync --no-python-downloads python tools/docs/reports_pin.py)"
+          [[ "$pin" =~ ^[0-9a-f]{40}$ ]]
+          printf 'sha=%s\n' "$pin" >> "$GITHUB_OUTPUT"
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           repository: Living-Proof-Labs/verification-reports-action
-          ref: eccf43c4320415819b999fa626e3d33b1253600f # v6.2.8
+          ref: ${{ steps.reports-pin.outputs.sha }}
           path: artifacts/history-action
           sparse-checkout: src
           persist-credentials: false
