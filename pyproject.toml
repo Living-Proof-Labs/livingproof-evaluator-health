@@ -6,8 +6,8 @@ readme = "README.md"
 requires-python = ">=3.12,<3.13"
 license = "Apache-2.0"
 dependencies = [
-  "livingproof-health==1.5.9",
-  "livingproof-common==1.0.56",
+  "livingproof-health>=1.5.18",
+  "livingproof-common>=1.0.68",
 ]
 
 [tool.hatch.build.targets.sdist]

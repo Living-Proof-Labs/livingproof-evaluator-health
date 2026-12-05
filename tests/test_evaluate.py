@@ -2,6 +2,7 @@
 """User-facing subprocess evidence, including refusals before any decoding."""
 
 import hashlib
+from importlib.metadata import version
 import json
 from pathlib import Path
 import shutil
@@ -80,15 +81,37 @@ def test_original_is_deterministic_through_cli(tmp_path, recording):
         sim["source"]["sha256"]
         == "0acbf1037b64f4b3aceaac6a1fcd83fd5b8599943a10c2815a8e09ac636bbef4"
     )
-    assert doc["health_version"] == "1.5.9"
+    assert doc["health_version"] == version("livingproof-health")
     lock = tomllib.loads((Path(__file__).parents[1] / "uv.lock").read_text())
     (health,) = (pkg for pkg in lock["package"] if pkg["name"] == "livingproof-health")
     assert health["version"] == doc["health_version"]
-    assert [entry["hash"] for entry in health["wheels"]] == ["sha256:" + doc["health_wheel_sha256"]]
+    # The reference is optional for newer compatible versions not yet recorded.
+    if health["version"] == "1.5.18":
+        assert f"sha256:{doc['health_wheel_sha256']}" in {
+            entry["hash"] for entry in health["wheels"]
+        }
+    else:
+        assert doc["health_wheel_sha256"] is None
     assert doc["robot"]["status"] == "robot stream not declared by this media version"
     assert "healthy" not in (tmp_path / "health.json").read_text()
     refused = invoke(tmp_path, recording)
     assert refused.returncode == 2  # no overwrite of an earlier result
+
+
+def test_compatible_health_without_a_recorded_wheel_does_not_claim_its_digest(
+    recording, monkeypatch
+):
+    from livingproof_evaluator_health import evaluate as module
+
+    def newer_health(name):
+        return "1.5.99" if name == "livingproof-health" else version(name)
+
+    monkeypatch.setattr(module, "version", newer_health)
+    result = module.evaluate(recording / "evidence", recording / "media", 1)
+
+    assert result["health_version"] == "1.5.99"
+    assert result["health_wheel_sha256"] is None
+    assert result["simulator"]["sample_count"] == 614
 
 
 def test_empty_robot_is_not_simulator_truth(tmp_path, recording):

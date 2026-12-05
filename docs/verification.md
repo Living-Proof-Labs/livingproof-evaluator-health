@@ -29,8 +29,9 @@ source arguments in the user command; it does not replace checks for each future
 release.
 
 The candidate is clean-installed from its built wheel into a separate environment
-with the registry baseline, Health 1.5.9 and Common 1.0.56. The actual immutable evaluator release installation
-and fixture replay remain a post-review/post-merge gate; a draft PR cannot prove
+against public PyPI. Health 1.5.18 and Common 1.0.68 are compatibility floors;
+the repository lock records Health 1.5.18 and Common 1.0.79 exactly. The immutable evaluator
+release installation and fixture replay remain a post-review/post-merge gate; a draft PR cannot prove
 that future release. No coverage percentage or hardware claim is made.
 
 Documentation generation runs the real CLI help and Task information commands.

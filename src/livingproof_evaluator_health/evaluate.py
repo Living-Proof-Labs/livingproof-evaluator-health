@@ -17,7 +17,10 @@ from mcap.records import Channel, Message, Schema, Statistics
 from .structure import validate_sections
 from .observations import validate_observation
 
-HEALTH_SHA256 = "1b7f2cea7862705ab59eff95f63d5198f5b87d79dca78c8d13fbdfbb0e7baec2"
+# Known canonical PyPI wheel, not a claim about how this installation was made.
+HEALTH_WHEEL_SHA256 = {
+    "1.5.18": "447be9a9b856c95c948fc8fe63f51665a11db42830a6e3663484d4bb04bece7a",
+}
 LIMITS = Limits()
 
 
@@ -135,7 +138,7 @@ def inspect_mcap(path):
 
 
 def evaluate(evidence, media, index, disabled=False):
-    require(version("livingproof-health") == "1.5.9", "Expected pinned Health 1.5.9")
+    health_version = version("livingproof-health")
     manifest, manifest_hash = document(evidence / "manifest.json")
     require(
         manifest.get("format") == "livingproof-hallway-evidence/2.0.0",
@@ -153,8 +156,8 @@ def evaluate(evidence, media, index, disabled=False):
     result = {
         "format": "livingproof-evaluator-health/1",
         "evaluator_version": version("livingproof-evaluator-health"),
-        "health_version": version("livingproof-health"),
-        "health_wheel_sha256": HEALTH_SHA256,
+        "health_version": health_version,
+        "health_wheel_sha256": HEALTH_WHEEL_SHA256.get(health_version),
         "trial": {
             "run_id": run_id,
             "configuration": configuration,
