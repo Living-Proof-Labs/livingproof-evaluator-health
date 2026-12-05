@@ -147,7 +147,7 @@ def test_workflow_trust_boundary_and_lock():
     assert "@${{ github.sha }}/livingproof-evaluator.json" in consumer_job
     assert (
         "    uses: Living-Proof-Labs/verification-reports-action/.github/workflows/report.yml"
-        "@6654bd333a1e9cedb53d06a954860be81d784ccc # v3.13.4"
+        "@6dc6a4fe77bb786293effe57ca5255a4f336b623 # v6.2.6"
     ) in consumer_job.splitlines()
     assert "pull_request_target:" not in workflow
     assert "secrets: inherit" not in workflow
