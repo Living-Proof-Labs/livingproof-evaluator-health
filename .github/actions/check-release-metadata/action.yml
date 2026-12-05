@@ -8,7 +8,7 @@ runs:
       uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
       with:
         repository: Living-Proof-Labs/collaboration-guidelines
-        ref: 75fd9fa12193002657426e4dcd61611e1efa41f5 # v9.15.0
+        ref: f5b701c5d4dcad7c51f48bc8b4e5544e04a5b7d0 # v9.21.0
         path: .release-checker
         persist-credentials: false
         sparse-checkout: |
