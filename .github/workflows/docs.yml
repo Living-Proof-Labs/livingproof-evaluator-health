@@ -279,7 +279,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: python3 tools/docs/reports.py stage artifacts/published-consumer
       - name: Build the public reports section with the released site action
-        uses: Living-Proof-Labs/verification-reports-action/site@41ff7d6f9b5ea9901c51724d1ec995f5e868abc9 # v3.12.5
+        uses: Living-Proof-Labs/verification-reports-action/site@6654bd333a1e9cedb53d06a954860be81d784ccc # v3.13.4
         with:
           runs-dir: artifacts/published-consumer/report
           output-dir: artifacts/reports-site/reports
