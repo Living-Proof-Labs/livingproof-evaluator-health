@@ -57,6 +57,18 @@ jobs:
       - run: bash tools/tooling task -t Taskfile.runtime.yml docs:setup
       - run: bash tools/tooling task -t Taskfile.runtime.yml verify
       - run: bash tools/tooling task -t Taskfile.runtime.yml docs:test
+      - name: Test the history helper pin through Compose without publishing
+        if: github.event_name == 'pull_request'
+        run: |
+          test "$(git rev-parse HEAD)" = "$CANDIDATE_COMMIT"
+          expected="$(git show "$CANDIDATE_COMMIT:.github/workflows/verify.yml" |
+            sed -nE 's|^    uses: Living-Proof-Labs/verification-reports-action/\.github/workflows/report\.yml@([0-9a-f]{40})( +#.*)?$|\1|p')"
+          [[ "$expected" =~ ^[0-9a-f]{40}$ ]]
+          # Test-only values for the already-checked-out PR object; no history or release is touched.
+          pin="$(GITHUB_WORKFLOW_SHA="$CANDIDATE_COMMIT" RELEASE_COMMIT="$CANDIDATE_COMMIT" \
+            GITHUB_WORKFLOW_REF='Living-Proof-Labs/livingproof-evaluator-health/.github/workflows/docs.yml@refs/heads/main' \
+            bash tools/tooling -e GITHUB_WORKFLOW_SHA -e GITHUB_WORKFLOW_REF -e RELEASE_COMMIT uv run --locked --no-sync --no-python-downloads python tools/docs/reports_pin.py)"
+          test "$pin" = "$expected"
       - run: >-
           bash tools/tooling -e DOCS_KIND -e MANUAL_VERSION -e CANDIDATE_PACKAGE_VERSION
           -e CANDIDATE_COMMIT -e PR_NUMBER -e GITHUB_RUN_NUMBER -e GITHUB_RUN_ATTEMPT
