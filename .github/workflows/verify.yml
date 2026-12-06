@@ -71,7 +71,7 @@ jobs:
     permissions:
       contents: read
       pull-requests: write
-    uses: Living-Proof-Labs/verification-reports-action/.github/workflows/report.yml@c633a89a1778815c0d64b5466bc87398ccfa0ace # v6.2.13
+    uses: Living-Proof-Labs/verification-reports-action/.github/workflows/report.yml@ab8b0a273b420ac570da68cfae6a89c48d60d955 # v6.3.2
     with:
       definitions: tests/consumer/*.toml
       repository: Living-Proof-Labs/livingproof-unitree-g1
@@ -102,7 +102,7 @@ jobs:
       - name: Require this commit's successful Health result and bound recording
         run: bash tools/tooling -e GITHUB_SHA task -t Taskfile.runtime.yml consumer:assert
       - name: Build report review artifact with the released site action
-        uses: Living-Proof-Labs/verification-reports-action/site@c633a89a1778815c0d64b5466bc87398ccfa0ace # v6.2.13
+        uses: Living-Proof-Labs/verification-reports-action/site@ab8b0a273b420ac570da68cfae6a89c48d60d955 # v6.3.2
         with:
           runs-dir: artifacts/consumer-report
           output-dir: artifacts/consumer-site/reports
