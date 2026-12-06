@@ -299,7 +299,7 @@ jobs:
           PYTHONPATH: artifacts/history-action/src
         run: python3 tools/docs/legacy_health_history.py prepare
       - name: Build the public reports section with the released site action
-        uses: Living-Proof-Labs/verification-reports-action/site@bd04a6485e1a6a12aebc2f218970e5499706d56a # v6.3.5
+        uses: Living-Proof-Labs/verification-reports-action/site@0c70f750442a3997afb97f4f833e0875c6845618 # v6.3.7
         with:
           runs-dir: artifacts/published-consumer/report
           output-dir: artifacts/reports-site/reports
