@@ -149,7 +149,9 @@ class ReportsTests(unittest.TestCase):
             steps[render]["with"]["evaluators"],
             "Living-Proof-Labs/livingproof-evaluator-health@${{ needs.release.outputs.commit }}/livingproof-evaluator.json",
         )
+        verify = yaml.safe_load((root / ".github/workflows/verify.yml").read_text())
+        report = verify["jobs"]["consumer"]["uses"]
         self.assertEqual(
             steps[render]["uses"],
-            "Living-Proof-Labs/verification-reports-action/site@eccf43c4320415819b999fa626e3d33b1253600f",
+            f"Living-Proof-Labs/verification-reports-action/site@{report.partition('@')[2]}",
         )

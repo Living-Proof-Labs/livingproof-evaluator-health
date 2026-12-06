@@ -26,7 +26,15 @@ class LegacyHealthHistoryTest(unittest.TestCase):
             == "Living-Proof-Labs/verification-reports-action"
         )
         site = next(s for s in steps if "/site@" in s.get("uses", ""))
-        self.assertEqual(shared["with"]["ref"], site["uses"].partition("@")[2])
+        selected = next(s for s in steps if s.get("id") == "reports-pin")
+        self.assertEqual(shared["with"]["ref"], "${{ steps.reports-pin.outputs.sha }}")
+        self.assertEqual(shared["with"]["persist-credentials"], "false")
+        self.assertIn(
+            "-e GITHUB_WORKFLOW_SHA -e GITHUB_WORKFLOW_REF -e RELEASE_COMMIT", selected["run"]
+        )
+        self.assertIn("tools/docs/reports_pin.py", selected["run"])
+        self.assertLess(steps.index(selected), steps.index(shared))
+        self.assertLess(steps.index(shared), steps.index(prepare))
         self.assertEqual(site["with"]["restore-history"], "${{ steps.history.outputs.restore }}")
         self.assertNotIn("reset-history", site["with"])
         self.assertNotIn("evidence-retention-days", site["with"])
