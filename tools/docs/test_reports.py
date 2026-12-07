@@ -13,6 +13,7 @@ import zipfile
 
 import reports
 
+
 class ReportsTests(unittest.TestCase):
     def setUp(self):
         self.temp = tempfile.TemporaryDirectory()

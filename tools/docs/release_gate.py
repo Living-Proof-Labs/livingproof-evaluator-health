@@ -68,7 +68,9 @@ def main():
     run = api(attempt_path)
     jobs = api(f"{attempt_path}/jobs?per_page=100", True)
     verify(event, run, jobs, api("branches/main"), repository, sha)
-    print(f"Release authorized by Verify {run_id} attempt {attempt} and Health CLI verification at {sha}")
+    print(
+        f"Release authorized by Verify {run_id} attempt {attempt} and Health CLI verification at {sha}"
+    )
 
 
 if __name__ == "__main__":
