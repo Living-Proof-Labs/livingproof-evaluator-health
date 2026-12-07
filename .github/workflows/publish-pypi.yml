@@ -59,7 +59,7 @@ jobs:
           CHECKSUMS: ${{ steps.stage.outputs.checksums }}
         run: bash tools/tooling -e CHECKSUMS python3 tools/release/pypi.py "$TAG" pypi-dist verify-staged
       - name: Check metadata against the uploader runtime
-        uses: Living-Proof-Labs/collaboration-guidelines/.github/actions/check-pypi-metadata@ab3dcbdc1a53183621628af0f1341847e798c158 # v9.22.2
+        uses: Living-Proof-Labs/collaboration-guidelines/.github/actions/check-pypi-metadata@9e89c12b48c224b7286fd61ff7ac8e7eaa007b86 # v10.0.0
         with:
           packages-dir: pypi-dist/
       - name: Retain only passing distributions
@@ -94,7 +94,7 @@ jobs:
           path: pypi-dist/
           merge-multiple: true
       - name: Recheck transferred bytes before publication
-        uses: Living-Proof-Labs/collaboration-guidelines/.github/actions/verify-pypi@ab3dcbdc1a53183621628af0f1341847e798c158 # v9.22.2
+        uses: Living-Proof-Labs/collaboration-guidelines/.github/actions/verify-pypi@9e89c12b48c224b7286fd61ff7ac8e7eaa007b86 # v10.0.0
         with:
           checksums: ${{ needs.prepare.outputs.checksums }}
       - name: Publish through Trusted Publishing

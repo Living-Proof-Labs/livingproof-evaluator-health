@@ -166,7 +166,7 @@ jobs:
         working-directory: dist
         run: sha256sum --check --strict SHA256SUMS
       - name: Publish the immutable release and verify anonymous downloads
-        uses: Living-Proof-Labs/collaboration-guidelines/.github/actions/publish-draft-release@ab3dcbdc1a53183621628af0f1341847e798c158 # v9.22.2
+        uses: Living-Proof-Labs/collaboration-guidelines/.github/actions/publish-draft-release@9e89c12b48c224b7286fd61ff7ac8e7eaa007b86 # v10.0.0
         with:
           tag: ${{ needs.release.outputs.git-tag }}
           asset-policy: strict
@@ -199,7 +199,7 @@ jobs:
       group: queue-pypi-${{ needs.release.outputs.git-tag }}
       cancel-in-progress: false
     steps:
-      - uses: Living-Proof-Labs/collaboration-guidelines/.github/actions/dispatch-pypi@ab3dcbdc1a53183621628af0f1341847e798c158 # v9.22.2
+      - uses: Living-Proof-Labs/collaboration-guidelines/.github/actions/dispatch-pypi@9e89c12b48c224b7286fd61ff7ac8e7eaa007b86 # v10.0.0
         with:
           tag: ${{ needs.release.outputs.git-tag }}
           source-sha: ${{ needs.release.outputs.commit }}
