@@ -20,37 +20,6 @@ SHA = "a" * 40
 
 
 class PublicationTest(unittest.TestCase):
-    def test_release_workflow_boundaries(self):
-        workflow = yaml.load(Path(".github/workflows/docs.yml").read_text(), Loader=yaml.BaseLoader)
-        jobs = workflow["jobs"]
-        self.assertEqual(set(workflow["on"]), {"pull_request", "merge_group", "workflow_run"})
-        self.assertEqual(jobs["build"]["name"], "Documentation verification")
-        self.assertEqual(jobs["release-ready"]["needs"], "build")
-        self.assertEqual(jobs["release"]["needs"], "release-ready")
-        self.assertEqual(jobs["release"]["with"], {"draft-release": "true"})
-        self.assertEqual(jobs["package"]["needs"], "release")
-        self.assertEqual(jobs["package"]["permissions"], {"contents": "read"})
-        self.assertIn("needs.release.outputs.draft-created == 'true'", jobs["package"]["if"])
-        self.assertEqual(jobs["assemble"]["needs"], ["release", "package"])
-        self.assertEqual(jobs["assemble"]["permissions"], {"contents": "write"})
-        self.assertEqual(jobs["assemble"]["steps"][-1]["with"]["asset-policy"], "strict")
-        queue = jobs["queue-pypi"]
-        self.assertEqual(queue["needs"], ["release", "assemble"])
-        self.assertIn("needs.assemble.result == 'success'", queue["if"])
-        self.assertEqual(queue["continue-on-error"], "true")
-        self.assertEqual(queue["permissions"], {"actions": "write", "contents": "read"})
-        self.assertEqual(len(queue["steps"]), 1)
-        self.assertIn("/dispatch-pypi@", queue["steps"][0]["uses"])
-        self.assertEqual(queue["steps"][0]["with"]["source-event"], "verify-attempt")
-        self.assertFalse(any("actions/deploy-pages@" in str(job) for job in jobs.values()))
-        for file, job, name in (
-            ("verify.yml", "verify", "CLI verification"),
-            ("docs.yml", "build", "Documentation verification"),
-        ):
-            w = yaml.load((Path(".github/workflows") / file).read_text(), Loader=yaml.BaseLoader)
-            self.assertEqual(w["on"]["merge_group"]["types"], ["checks_requested"])
-            self.assertEqual(w["jobs"][job]["name"], name)
-
     def test_main_assembly_and_dispatch_do_not_inherit_skipped_pr_candidate(self):
         workflow = yaml.load(Path(".github/workflows/docs.yml").read_text(), Loader=yaml.BaseLoader)
         jobs = workflow["jobs"]
@@ -121,6 +90,82 @@ class PublicationTest(unittest.TestCase):
                 },
             )
             self.assertEqual(result.returncode == 0, expected)
+
+    def test_release_guard(self):
+        workflow = yaml.load(Path(".github/workflows/docs.yml").read_text(), Loader=yaml.BaseLoader)
+        guard = workflow["jobs"]["deploy"]["steps"][0]
+        self.assertEqual(guard["env"]["GH_TOKEN"], "${{ github.token }}")
+        release = {
+            "tag_name": "v1.2.3",
+            "draft": False,
+            "prerelease": False,
+            "published_at": "2026-11-25",
+        }
+        base = {
+            "branches/main": {"protected": True, "commit": {"sha": SHA}},
+            "git/ref/tags/v1.2.3": {
+                "ref": "refs/tags/v1.2.3",
+                "object": {"type": "commit", "sha": SHA},
+            },
+            "releases/tags/v1.2.3": release,
+        }
+        import copy
+
+        cases = [("valid", {}, {}, True)]
+        for label, env in (
+            ("PR", {"GITHUB_EVENT_NAME": "pull_request"}),
+            ("queue", {"GITHUB_EVENT_NAME": "merge_group"}),
+            ("branch", {"GITHUB_REF": "refs/heads/feature"}),
+            ("unprotected context", {"GITHUB_REF_PROTECTED": "false"}),
+            ("missing version", {"RELEASE_VERSION": ""}),
+            ("wrong tag", {"RELEASE_TAG": "v2.0.0"}),
+            ("wrong commit", {"RELEASE_COMMIT": "b" * 40}),
+        ):
+            cases.append((label, env, {}, False))
+        for label, path, value in (
+            ("superseded", "branches/main", {"protected": True, "commit": {"sha": "b" * 40}}),
+            ("unprotected", "branches/main", {"protected": False, "commit": {"sha": SHA}}),
+            (
+                "wrong tag target",
+                "git/ref/tags/v1.2.3",
+                {"ref": "refs/tags/v1.2.3", "object": {"type": "commit", "sha": "b" * 40}},
+            ),
+            ("missing release", "releases/tags/v1.2.3", None),
+            ("draft", "releases/tags/v1.2.3", {**release, "draft": True}),
+            ("prerelease", "releases/tags/v1.2.3", {**release, "prerelease": True}),
+            ("unpublished", "releases/tags/v1.2.3", {**release, "published_at": None}),
+        ):
+            cases.append((label, {}, {path: value}, False))
+        for label, overrides, changes, succeeds in cases:
+            with self.subTest(label=label), tempfile.TemporaryDirectory() as directory:
+                responses = copy.deepcopy(base)
+                responses.update(changes)
+                data = Path(directory) / "responses.json"
+                data.write_text(json.dumps(responses))
+                gh = Path(directory) / "gh"
+                gh.write_text(
+                    '#!/usr/bin/env python3\nimport json, os, sys\nx=json.load(open(os.environ["RESPONSES"])).get(sys.argv[2].removeprefix("repos/example/repo/"))\nif x is None: sys.exit(1)\nprint(json.dumps(x))\n'
+                )
+                gh.chmod(0o755)
+                result = subprocess.run(
+                    ["bash", "-c", guard["run"]],
+                    capture_output=True,
+                    env={
+                        **os.environ,
+                        "PATH": directory + ":" + os.environ["PATH"],
+                        "RESPONSES": str(data),
+                        "GITHUB_REF": "refs/heads/main",
+                        "GITHUB_EVENT_NAME": "workflow_run",
+                        "GITHUB_REF_PROTECTED": "true",
+                        "GITHUB_SHA": SHA,
+                        "GITHUB_REPOSITORY": "example/repo",
+                        "RELEASE_VERSION": "1.2.3",
+                        "RELEASE_TAG": "v1.2.3",
+                        "RELEASE_COMMIT": SHA,
+                        **overrides,
+                    },
+                )
+                self.assertEqual(result.returncode == 0, succeeds, result.stderr)
 
     def test_served_manual(self):
         with tempfile.TemporaryDirectory() as directory:

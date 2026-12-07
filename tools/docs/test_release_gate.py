@@ -167,3 +167,6 @@ class ReleaseGateTest(unittest.TestCase):
         self.assertIn("needs.release-ready.result == 'success'", jobs["release"]["if"])
         self.assertIn("head_sha == github.sha", jobs["build"]["if"])
         self.assertIn("head_repository.full_name == github.repository", jobs["build"]["if"])
+        self.assertEqual(
+            jobs["production"]["steps"][1]["with"]["ref"], "${{ needs.release.outputs.commit }}"
+        )
