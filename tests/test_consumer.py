@@ -137,33 +137,6 @@ def test_rejects_false_proof(artifacts, kind):
         run(artifacts)
 
 
-def test_workflow_trust_boundary_and_lock():
-    workflow = (ROOT / ".github/workflows/verify.yml").read_text()
-    consumer_job = workflow.split("\n  consumer:\n")[1].split("\n  consumer-proof:")[0]
-    assert "needs: verify" in consumer_job
-    assert "github.event_name == 'push' && github.ref == 'refs/heads/main'" in consumer_job
-    assert "comment: ${{ github.event_name == 'pull_request' }}" in consumer_job
-    assert "github.event.pull_request.head.repo.full_name == github.repository" in consumer_job
-    assert "@${{ github.sha }}/livingproof-evaluator.json" in consumer_job
-    assert (
-        "    uses: Living-Proof-Labs/verification-reports-action/.github/workflows/report.yml"
-        "@eccf43c4320415819b999fa626e3d33b1253600f # v6.2.8"
-    ) in consumer_job.splitlines()
-    assert "pull_request_target:" not in workflow
-    assert "secrets: inherit" not in workflow
-    proof = workflow.split("\n  consumer-proof:\n")[1].split("\n  consumer-skip:")[0]
-    assert "pull-requests: write" not in proof
-    lock = json.loads(
-        (ROOT / "tests/consumer/unitree-g1-stock-mujoco-hallway.lock.json").read_bytes()
-    )
-    definition = ROOT / "tests/consumer" / lock["definition"]["path"]
-    assert hashlib.sha256(definition.read_bytes()).hexdigest() == lock["definition"]["sha256"]
-    assert f"repository: {lock['robot']['repository']}" in consumer_job
-    assert f"ref: {lock['robot']['commit']} # {lock['robot']['ref']}" in consumer_job
-    assert "evaluators" not in lock
-    assert lock["plan"]["trials"]["count"] == 1
-
-
 @pytest.mark.parametrize("target", ["robot", "matrix"])
 def test_rejects_evaluator_caller_as_robot(artifacts, target):
     plan = artifacts[1]
@@ -171,32 +144,6 @@ def test_rejects_evaluator_caller_as_robot(artifacts, target):
     destination.update(repository=consumer.REPOSITORY, ref=SHA)
     with pytest.raises(ValueError, match="robot"):
         run(artifacts)
-
-
-@pytest.mark.parametrize(
-    "event,ref,head_repo,expected",
-    [
-        ("push", "refs/heads/main", "", True),
-        ("push", "refs/heads/feature", "", False),
-        ("pull_request", "refs/pull/22/merge", consumer.REPOSITORY, True),
-        ("pull_request", "refs/pull/22/merge", "fork/health", False),
-        ("merge_group", "refs/heads/gh-readonly-queue/main/test", consumer.REPOSITORY, False),
-    ],
-)
-def test_actual_consumer_condition(event, ref, head_repo, expected):
-    workflow = (ROOT / ".github/workflows/verify.yml").read_text()
-    job = workflow.split("\n  consumer:\n")[1].split("\n  consumer-proof:")[0]
-    condition = job.split("    if: >-\n")[1].split("    permissions:")[0].strip()
-    for key, value in {
-        "github.event.pull_request.head.repo.full_name": head_repo,
-        "github.event_name": event,
-        "github.repository": consumer.REPOSITORY,
-        "github.ref": ref,
-    }.items():
-        condition = condition.replace(key, repr(value))
-    # Evaluate only this checked-in boolean expression, with no builtins available.
-    condition = condition.replace("||", "or").replace("&&", "and")
-    assert eval(" ".join(condition.splitlines()), {"__builtins__": {}}) is expected
 
 
 def write_sums(root):

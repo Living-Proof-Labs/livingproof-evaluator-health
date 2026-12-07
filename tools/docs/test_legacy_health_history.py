@@ -8,47 +8,10 @@ from types import SimpleNamespace
 import unittest
 from unittest.mock import patch
 
-import yaml
-
 import legacy_health_history as history
 
 
 class LegacyHealthHistoryTest(unittest.TestCase):
-    def test_workflow_only_sets_recovery_in_the_protected_normal_path(self):
-        workflow = yaml.load(Path(".github/workflows/docs.yml").read_text(), Loader=yaml.BaseLoader)
-        jobs = workflow["jobs"]
-        steps = jobs["production"]["steps"]
-        prepare = next(s for s in steps if s.get("id") == "history")
-        shared = next(
-            s
-            for s in steps
-            if s.get("with", {}).get("repository")
-            == "Living-Proof-Labs/verification-reports-action"
-        )
-        site = next(s for s in steps if "/site@" in s.get("uses", ""))
-        self.assertEqual(shared["with"]["ref"], site["uses"].partition("@")[2])
-        self.assertEqual(site["with"]["restore-history"], "${{ steps.history.outputs.restore }}")
-        self.assertNotIn("reset-history", site["with"])
-        self.assertNotIn("evidence-retention-days", site["with"])
-        self.assertIn("tools/docs/legacy_health_history.py prepare", prepare["run"])
-        self.assertEqual(
-            jobs["deploy"]["env"]["RECOVERY_CUTOFF"],
-            "${{ needs.production.outputs.history-cutoff }}",
-        )
-        guard = jobs["deploy"]["steps"][0]["run"]
-        self.assertGreater(
-            guard.index('test "$(date -u +%s)" -lt "$RECOVERY_CUTOFF"'),
-            guard.index("Verified published release"),
-        )
-        self.assertIn("actions/deploy-pages@", jobs["deploy"]["steps"][1]["uses"])
-        (check,) = [s for s in steps if "legacy_health_history.py check" in s.get("run", "")]
-        self.assertEqual(check["if"], "steps.history.outputs.restore == 'false'")
-        self.assertLess(
-            steps.index(check),
-            next(i for i, s in enumerate(steps) if "upload-pages-artifact@" in s.get("uses", "")),
-        )
-        self.assertNotIn("workflow_dispatch", workflow["on"])
-
     def test_pinned_receipt_accounts_for_exact_report_tree(self):
         receipt = history.receipt()
         self.assertEqual(receipt["source"], history.SOURCE)

@@ -22,7 +22,7 @@ jobs:
     if: github.event_name == 'pull_request' && github.base_ref == 'main'
     permissions:
       contents: read
-    uses: Living-Proof-Labs/collaboration-guidelines/.github/workflows/semantic-release-candidate.yml@v10.0.0
+    uses: Living-Proof-Labs/release-action/.github/workflows/semantic-release-candidate.yml@792cc6c666c86915600bf4bda7556add704ef731 # v1.4.2
   build:
     name: Documentation verification
     needs: candidate
@@ -86,7 +86,7 @@ jobs:
         with:
           ref: ${{ github.sha }}
           persist-credentials: false
-      - name: Require successful exact-commit Verify and Health consumer provenance
+      - name: Require successful exact-commit Health CLI verification
         env:
           GH_TOKEN: ${{ github.token }}
         run: python3 tools/docs/release_gate.py
@@ -95,7 +95,7 @@ jobs:
     if: ${{ !cancelled() && needs.release-ready.result == 'success' && github.event_name == 'workflow_run' && github.ref == 'refs/heads/main' && github.ref_protected }}
     permissions:
       contents: write
-    uses: Living-Proof-Labs/collaboration-guidelines/.github/workflows/semantic-release.yml@v10.0.0
+    uses: Living-Proof-Labs/release-action/.github/workflows/semantic-release.yml@792cc6c666c86915600bf4bda7556add704ef731 # v1.4.2
     with:
       draft-release: true
   package:
@@ -206,7 +206,8 @@ jobs:
           source-event: verify-attempt
   production:
     needs: [release, assemble]
-    if: ${{ !cancelled() && needs.assemble.result == 'success' && github.event_name == 'workflow_run' && github.ref == 'refs/heads/main' }}
+    # Paused: this job still needs artifacts from the retired Reports Action. See #45.
+    if: ${{ false }}
     outputs:
       history-cutoff: ${{ steps.history.outputs.cutoff }}
     runs-on: ubuntu-24.04
