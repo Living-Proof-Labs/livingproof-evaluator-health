@@ -22,7 +22,7 @@ jobs:
     if: github.event_name == 'pull_request' && github.base_ref == 'main'
     permissions:
       contents: read
-    uses: Living-Proof-Labs/collaboration-guidelines/.github/workflows/semantic-release-candidate.yml@v9.21.3
+    uses: Living-Proof-Labs/collaboration-guidelines/.github/workflows/semantic-release-candidate.yml@v9.22.1
   build:
     name: Documentation verification
     needs: candidate
@@ -95,7 +95,7 @@ jobs:
     if: ${{ !cancelled() && needs.release-ready.result == 'success' && github.event_name == 'workflow_run' && github.ref == 'refs/heads/main' && github.ref_protected }}
     permissions:
       contents: write
-    uses: Living-Proof-Labs/collaboration-guidelines/.github/workflows/semantic-release.yml@v9.21.3
+    uses: Living-Proof-Labs/collaboration-guidelines/.github/workflows/semantic-release.yml@v9.22.1
     with:
       draft-release: true
   package:
@@ -166,7 +166,7 @@ jobs:
         working-directory: dist
         run: sha256sum --check --strict SHA256SUMS
       - name: Publish the immutable release and verify anonymous downloads
-        uses: Living-Proof-Labs/collaboration-guidelines/.github/actions/publish-draft-release@d8192d8af6d671de422b9ea2ae0105ab43bf877f # v9.21.3
+        uses: Living-Proof-Labs/collaboration-guidelines/.github/actions/publish-draft-release@83fb4b1bdec74c7dd1eeaa8bfb14a0afc12593ca # v9.22.1
         with:
           tag: ${{ needs.release.outputs.git-tag }}
           asset-policy: strict
@@ -199,7 +199,7 @@ jobs:
       group: queue-pypi-${{ needs.release.outputs.git-tag }}
       cancel-in-progress: false
     steps:
-      - uses: Living-Proof-Labs/collaboration-guidelines/.github/actions/dispatch-pypi@d8192d8af6d671de422b9ea2ae0105ab43bf877f # v9.21.3
+      - uses: Living-Proof-Labs/collaboration-guidelines/.github/actions/dispatch-pypi@83fb4b1bdec74c7dd1eeaa8bfb14a0afc12593ca # v9.22.1
         with:
           tag: ${{ needs.release.outputs.git-tag }}
           source-sha: ${{ needs.release.outputs.commit }}
