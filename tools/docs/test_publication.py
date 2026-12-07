@@ -27,10 +27,6 @@ class PublicationTest(unittest.TestCase):
         self.assertEqual(jobs["build"]["name"], "Documentation verification")
         self.assertEqual(jobs["release-ready"]["needs"], "build")
         self.assertEqual(jobs["release"]["needs"], "release-ready")
-        self.assertEqual(
-            jobs["release"]["uses"],
-            "Living-Proof-Labs/collaboration-guidelines/.github/workflows/semantic-release.yml@v9.21.1",
-        )
         self.assertEqual(jobs["release"]["with"], {"draft-release": "true"})
         self.assertEqual(jobs["package"]["needs"], "release")
         self.assertEqual(jobs["package"]["permissions"], {"contents": "read"})
@@ -46,31 +42,7 @@ class PublicationTest(unittest.TestCase):
         self.assertEqual(len(queue["steps"]), 1)
         self.assertIn("/dispatch-pypi@", queue["steps"][0]["uses"])
         self.assertEqual(queue["steps"][0]["with"]["source-event"], "verify-attempt")
-        self.assertNotIn("queue-pypi", jobs["production"]["needs"])
-        self.assertNotIn("queue-pypi", jobs["deploy"]["needs"])
-        self.assertNotIn("SETUPTOOLS_SCM_PRETEND_VERSION", str(jobs["production"]))
-        self.assertEqual(jobs["production"]["needs"], ["release", "assemble"])
-        self.assertIn("needs.assemble.result == 'success'", jobs["production"]["if"])
-        self.assertEqual(jobs["deploy"]["needs"], ["release", "production"])
-        for job in ("production", "deploy"):
-            self.assertIn("github.event_name == 'workflow_run'", jobs[job]["if"])
-            self.assertIn("github.ref == 'refs/heads/main'", jobs[job]["if"])
-        self.assertIn("needs.production.result == 'success'", jobs["deploy"]["if"])
-        self.assertEqual(len(jobs["deploy"]["steps"]), 2)
-        self.assertEqual(jobs["deploy"]["steps"][0]["run"], jobs["production"]["steps"][0]["run"])
-        self.assertTrue(jobs["deploy"]["steps"][1]["uses"].startswith("actions/deploy-pages@"))
-        self.assertEqual(jobs["smoke"]["permissions"], {"contents": "read"})
-        self.assertEqual(
-            jobs["smoke"]["steps"][0]["with"]["ref"], "${{ needs.release.outputs.commit }}"
-        )
-        for job in ("build", "smoke"):
-            self.assertEqual(
-                jobs[job].get("permissions", workflow["permissions"]), {"contents": "read"}
-            )
-        self.assertFalse(
-            any("upload-pages-artifact" in s.get("uses", "") for s in jobs["build"]["steps"])
-        )
-        self.assertIn("--version", jobs["smoke"]["steps"][-1]["run"])
+        self.assertFalse(any("actions/deploy-pages@" in str(job) for job in jobs.values()))
         for file, job, name in (
             ("verify.yml", "verify", "CLI verification"),
             ("docs.yml", "build", "Documentation verification"),
@@ -149,82 +121,6 @@ class PublicationTest(unittest.TestCase):
                 },
             )
             self.assertEqual(result.returncode == 0, expected)
-
-    def test_release_guard(self):
-        workflow = yaml.load(Path(".github/workflows/docs.yml").read_text(), Loader=yaml.BaseLoader)
-        guard = workflow["jobs"]["deploy"]["steps"][0]
-        self.assertEqual(guard["env"]["GH_TOKEN"], "${{ github.token }}")
-        release = {
-            "tag_name": "v1.2.3",
-            "draft": False,
-            "prerelease": False,
-            "published_at": "2026-11-25",
-        }
-        base = {
-            "branches/main": {"protected": True, "commit": {"sha": SHA}},
-            "git/ref/tags/v1.2.3": {
-                "ref": "refs/tags/v1.2.3",
-                "object": {"type": "commit", "sha": SHA},
-            },
-            "releases/tags/v1.2.3": release,
-        }
-        import copy
-
-        cases = [("valid", {}, {}, True)]
-        for label, env in (
-            ("PR", {"GITHUB_EVENT_NAME": "pull_request"}),
-            ("queue", {"GITHUB_EVENT_NAME": "merge_group"}),
-            ("branch", {"GITHUB_REF": "refs/heads/feature"}),
-            ("unprotected context", {"GITHUB_REF_PROTECTED": "false"}),
-            ("missing version", {"RELEASE_VERSION": ""}),
-            ("wrong tag", {"RELEASE_TAG": "v2.0.0"}),
-            ("wrong commit", {"RELEASE_COMMIT": "b" * 40}),
-        ):
-            cases.append((label, env, {}, False))
-        for label, path, value in (
-            ("superseded", "branches/main", {"protected": True, "commit": {"sha": "b" * 40}}),
-            ("unprotected", "branches/main", {"protected": False, "commit": {"sha": SHA}}),
-            (
-                "wrong tag target",
-                "git/ref/tags/v1.2.3",
-                {"ref": "refs/tags/v1.2.3", "object": {"type": "commit", "sha": "b" * 40}},
-            ),
-            ("missing release", "releases/tags/v1.2.3", None),
-            ("draft", "releases/tags/v1.2.3", {**release, "draft": True}),
-            ("prerelease", "releases/tags/v1.2.3", {**release, "prerelease": True}),
-            ("unpublished", "releases/tags/v1.2.3", {**release, "published_at": None}),
-        ):
-            cases.append((label, {}, {path: value}, False))
-        for label, overrides, changes, succeeds in cases:
-            with self.subTest(label=label), tempfile.TemporaryDirectory() as directory:
-                responses = copy.deepcopy(base)
-                responses.update(changes)
-                data = Path(directory) / "responses.json"
-                data.write_text(json.dumps(responses))
-                gh = Path(directory) / "gh"
-                gh.write_text(
-                    '#!/usr/bin/env python3\nimport json, os, sys\nx=json.load(open(os.environ["RESPONSES"])).get(sys.argv[2].removeprefix("repos/example/repo/"))\nif x is None: sys.exit(1)\nprint(json.dumps(x))\n'
-                )
-                gh.chmod(0o755)
-                result = subprocess.run(
-                    ["bash", "-c", guard["run"]],
-                    capture_output=True,
-                    env={
-                        **os.environ,
-                        "PATH": directory + ":" + os.environ["PATH"],
-                        "RESPONSES": str(data),
-                        "GITHUB_REF": "refs/heads/main",
-                        "GITHUB_EVENT_NAME": "workflow_run",
-                        "GITHUB_REF_PROTECTED": "true",
-                        "GITHUB_SHA": SHA,
-                        "GITHUB_REPOSITORY": "example/repo",
-                        "RELEASE_VERSION": "1.2.3",
-                        "RELEASE_TAG": "v1.2.3",
-                        "RELEASE_COMMIT": SHA,
-                        **overrides,
-                    },
-                )
-                self.assertEqual(result.returncode == 0, succeeds, result.stderr)
 
     def test_served_manual(self):
         with tempfile.TemporaryDirectory() as directory:

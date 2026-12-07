@@ -22,7 +22,7 @@ jobs:
     if: github.event_name == 'pull_request' && github.base_ref == 'main'
     permissions:
       contents: read
-    uses: Living-Proof-Labs/collaboration-guidelines/.github/workflows/semantic-release-candidate.yml@v9.22.2
+    uses: Living-Proof-Labs/release-action/.github/workflows/semantic-release-candidate.yml@792cc6c666c86915600bf4bda7556add704ef731 # v1.4.2
   build:
     name: Documentation verification
     needs: candidate
@@ -86,7 +86,7 @@ jobs:
         with:
           ref: ${{ github.sha }}
           persist-credentials: false
-      - name: Require successful exact-commit Verify and Health consumer provenance
+      - name: Require successful exact-commit Health CLI verification
         env:
           GH_TOKEN: ${{ github.token }}
         run: python3 tools/docs/release_gate.py
@@ -95,7 +95,7 @@ jobs:
     if: ${{ !cancelled() && needs.release-ready.result == 'success' && github.event_name == 'workflow_run' && github.ref == 'refs/heads/main' && github.ref_protected }}
     permissions:
       contents: write
-    uses: Living-Proof-Labs/collaboration-guidelines/.github/workflows/semantic-release.yml@v9.22.2
+    uses: Living-Proof-Labs/release-action/.github/workflows/semantic-release.yml@792cc6c666c86915600bf4bda7556add704ef731 # v1.4.2
     with:
       draft-release: true
   package:
@@ -204,202 +204,3 @@ jobs:
           tag: ${{ needs.release.outputs.git-tag }}
           source-sha: ${{ needs.release.outputs.commit }}
           source-event: verify-attempt
-  production:
-    needs: [release, assemble]
-    if: ${{ !cancelled() && needs.assemble.result == 'success' && github.event_name == 'workflow_run' && github.ref == 'refs/heads/main' }}
-    outputs:
-      history-cutoff: ${{ steps.history.outputs.cutoff }}
-    runs-on: ubuntu-24.04
-    timeout-minutes: 10
-    permissions:
-      contents: read
-      actions: read
-    env:
-      DOCS_KIND: release
-      MANUAL_VERSION: ${{ needs.release.outputs.version }}
-      RELEASE_VERSION: ${{ needs.release.outputs.version }}
-      RELEASE_TAG: ${{ needs.release.outputs.git-tag }}
-      RELEASE_COMMIT: ${{ needs.release.outputs.commit }}
-    steps:
-      - name: Require published release at current protected main
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          set -euo pipefail
-          test "$GITHUB_REF" = refs/heads/main
-          test "$GITHUB_EVENT_NAME" = workflow_run
-          test "$GITHUB_REF_PROTECTED" = true
-          python3 - <<'PYCODE'
-          import json, os, re, subprocess
-          version, tag, commit = (os.environ[k] for k in ('RELEASE_VERSION', 'RELEASE_TAG', 'RELEASE_COMMIT'))
-          if not re.fullmatch(r'(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)', version):
-              raise SystemExit('Expected stable release version')
-          if tag != 'v' + version or not re.fullmatch(r'[0-9a-f]{40}', commit) or commit != os.environ['GITHUB_SHA']:
-              raise SystemExit('Release version/tag/commit mismatch')
-          def api(path):
-              return json.loads(subprocess.check_output(['gh', 'api', 'repos/' + os.environ['GITHUB_REPOSITORY'] + '/' + path], text=True))
-          branch = api('branches/main')
-          if branch.get('protected') is not True or branch['commit']['sha'] != commit:
-              raise SystemExit('Release is not current protected main')
-          ref = api('git/ref/tags/' + tag)
-          if ref.get('ref') != 'refs/tags/' + tag:
-              raise SystemExit('Wrong tag ref')
-          obj = ref['object']
-          for _ in range(8):
-              if obj.get('type') != 'tag':
-                  break
-              annotated = api('git/tags/' + obj['sha'])
-              if annotated.get('sha') != obj['sha']:
-                  raise SystemExit('Wrong annotated tag object')
-              obj = annotated['object']
-          if obj.get('type') != 'commit' or obj.get('sha') != commit:
-              raise SystemExit('Tag does not resolve to release commit')
-          release = api('releases/tags/' + tag)
-          if (release.get('tag_name') != tag or release.get('draft') is not False
-                  or release.get('prerelease') is not False
-                  or not isinstance(release.get('published_at'), str) or not release['published_at'].strip()):
-              raise SystemExit('Missing published stable GitHub Release')
-          print('Verified published release', tag, commit)
-          PYCODE
-          if [[ -n "${RECOVERY_CUTOFF:-}" ]]; then
-            [[ "$RECOVERY_CUTOFF" =~ ^[0-9]+$ ]]
-            test "$(date -u +%s)" -lt "$RECOVERY_CUTOFF"
-          fi
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
-        with:
-          ref: ${{ needs.release.outputs.commit }}
-          persist-credentials: false
-          fetch-depth: 0
-      - run: bash tools/tooling task -t Taskfile.runtime.yml docs:setup
-      - run: bash tools/tooling uv sync --locked --no-python-downloads --group docs --reinstall-package livingproof-evaluator-health
-      - name: Verify real released CLI metadata
-        run: |
-          test "$(bash tools/tooling uv run --locked --no-sync --no-python-downloads python -m livingproof_evaluator_health --version)" = "livingproof-evaluator-health $RELEASE_VERSION"
-          bash tools/tooling uv run --locked --no-sync --no-python-downloads python -m livingproof_evaluator_health --help
-      - run: >-
-          bash tools/tooling -e DOCS_KIND -e MANUAL_VERSION -e RELEASE_VERSION -e RELEASE_TAG
-          -e RELEASE_COMMIT task -t Taskfile.runtime.yml docs:build
-      - run: bash tools/tooling task -t Taskfile.runtime.yml docs:verify
-      - name: Verify and stage the released main consumer artifacts
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: python3 tools/docs/reports.py stage artifacts/published-consumer
-      # Use the same released history verifier as the site action below.
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
-        with:
-          repository: Living-Proof-Labs/verification-reports-action
-          ref: eccf43c4320415819b999fa626e3d33b1253600f # v6.2.8
-          path: artifacts/history-action
-          sparse-checkout: src
-          persist-credentials: false
-      - name: Admit only the verified legacy Health report if native history is unavailable
-        id: history
-        env:
-          GH_TOKEN: ${{ github.token }}
-          PYTHONPATH: artifacts/history-action/src
-        run: python3 tools/docs/legacy_health_history.py prepare
-      - name: Build the public reports section with the released site action
-        uses: Living-Proof-Labs/verification-reports-action/site@581960fd5fc61380801d1101023d97040f4c7e92 # v6.3.8
-        with:
-          runs-dir: artifacts/published-consumer/report
-          output-dir: artifacts/reports-site/reports
-          evaluators: Living-Proof-Labs/livingproof-evaluator-health@${{ needs.release.outputs.commit }}/livingproof-evaluator.json
-          site-url: https://docs.livingprooflabs.com/livingproof-evaluator-health/
-          restore-history: ${{ steps.history.outputs.restore }}
-          upload-artifact: 'false'
-      - name: Require the original report and live baseline to remain exact
-        if: steps.history.outputs.restore == 'false'
-        env:
-          GH_TOKEN: ${{ github.token }}
-          PYTHONPATH: artifacts/history-action/src
-        run: python3 tools/docs/legacy_health_history.py check
-      - name: Attach verified reports to the released manual
-        run: python3 tools/docs/reports.py attach artifacts/site artifacts/reports-site/reports artifacts/published-consumer/publication.json
-      - uses: actions/upload-pages-artifact@56afc609e74202658d3ffba0e8f6dda462b719fa # v3.0.1
-        with:
-          path: artifacts/site
-  deploy:
-    needs: [release, production]
-    if: ${{ !cancelled() && needs.production.result == 'success' && github.event_name == 'workflow_run' && github.ref == 'refs/heads/main' }}
-    outputs:
-      page-url: ${{ steps.deployment.outputs.page_url }}
-    runs-on: ubuntu-24.04
-    timeout-minutes: 10
-    permissions:
-      contents: read
-      pages: write
-      id-token: write
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
-    env:
-      RELEASE_VERSION: ${{ needs.release.outputs.version }}
-      RELEASE_TAG: ${{ needs.release.outputs.git-tag }}
-      RELEASE_COMMIT: ${{ needs.release.outputs.commit }}
-      RECOVERY_CUTOFF: ${{ needs.production.outputs.history-cutoff }}
-    steps:
-      - name: Require published release at current protected main
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          set -euo pipefail
-          test "$GITHUB_REF" = refs/heads/main
-          test "$GITHUB_EVENT_NAME" = workflow_run
-          test "$GITHUB_REF_PROTECTED" = true
-          python3 - <<'PYCODE'
-          import json, os, re, subprocess
-          version, tag, commit = (os.environ[k] for k in ('RELEASE_VERSION', 'RELEASE_TAG', 'RELEASE_COMMIT'))
-          if not re.fullmatch(r'(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)', version):
-              raise SystemExit('Expected stable release version')
-          if tag != 'v' + version or not re.fullmatch(r'[0-9a-f]{40}', commit) or commit != os.environ['GITHUB_SHA']:
-              raise SystemExit('Release version/tag/commit mismatch')
-          def api(path):
-              return json.loads(subprocess.check_output(['gh', 'api', 'repos/' + os.environ['GITHUB_REPOSITORY'] + '/' + path], text=True))
-          branch = api('branches/main')
-          if branch.get('protected') is not True or branch['commit']['sha'] != commit:
-              raise SystemExit('Release is not current protected main')
-          ref = api('git/ref/tags/' + tag)
-          if ref.get('ref') != 'refs/tags/' + tag:
-              raise SystemExit('Wrong tag ref')
-          obj = ref['object']
-          for _ in range(8):
-              if obj.get('type') != 'tag':
-                  break
-              annotated = api('git/tags/' + obj['sha'])
-              if annotated.get('sha') != obj['sha']:
-                  raise SystemExit('Wrong annotated tag object')
-              obj = annotated['object']
-          if obj.get('type') != 'commit' or obj.get('sha') != commit:
-              raise SystemExit('Tag does not resolve to release commit')
-          release = api('releases/tags/' + tag)
-          if (release.get('tag_name') != tag or release.get('draft') is not False
-                  or release.get('prerelease') is not False
-                  or not isinstance(release.get('published_at'), str) or not release['published_at'].strip()):
-              raise SystemExit('Missing published stable GitHub Release')
-          print('Verified published release', tag, commit)
-          PYCODE
-          if [[ -n "${RECOVERY_CUTOFF:-}" ]]; then
-            [[ "$RECOVERY_CUTOFF" =~ ^[0-9]+$ ]]
-            test "$(date -u +%s)" -lt "$RECOVERY_CUTOFF"
-          fi
-      - id: deployment
-        uses: actions/deploy-pages@d6db90164ac5ed86f2b6aed7e0febac5b3c0c03e # v4.0.5
-  smoke:
-    name: Published documentation smoke
-    needs: [release, deploy]
-    if: ${{ !cancelled() && needs.deploy.result == 'success' }}
-    runs-on: ubuntu-24.04
-    timeout-minutes: 5
-    permissions:
-      contents: read
-    steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
-        with:
-          ref: ${{ needs.release.outputs.commit }}
-          persist-credentials: false
-      - name: Verify published manual
-        env:
-          PAGE_URL: ${{ needs.deploy.outputs.page-url }}
-          RELEASE_COMMIT: ${{ needs.release.outputs.commit }}
-          RELEASE_VERSION: ${{ needs.release.outputs.version }}
-        run: python3 tools/docs/smoke.py --url "$PAGE_URL" --commit "$RELEASE_COMMIT" --version "$RELEASE_VERSION" --attempts 6 --reports
