@@ -53,7 +53,6 @@ assert (
     identity["source_commit"]
     == subprocess.check_output(["git", "rev-parse", "HEAD"], text=True).strip()
 ), "Stale source identity"
-assert identity["brand"] == json.loads(Path("docs-brand.lock.json").read_text())
 assert "--version" in (root / "reference.html").read_text(), "Missing CLI reference"
 assert "docs:build" in (root / "reference.html").read_text(), "Missing Task reference"
 

@@ -1,7 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 """Stage authored docs and executable references using the evaluator sibling pattern."""
 
-import hashlib
 import json
 import os
 import shutil
@@ -9,7 +8,6 @@ import subprocess
 import sys
 from importlib.metadata import version
 from pathlib import Path
-from urllib.request import urlopen
 
 from identity import validate
 
@@ -24,12 +22,14 @@ stage = Path("artifacts/docs-source")
 if stage.exists():
     shutil.rmtree(stage)
 shutil.copytree("docs", stage)
-lock = json.loads(Path("docs-brand.lock.json").read_text())
-url = f"https://raw.githubusercontent.com/{lock['repository']}/{lock['commit']}/{lock['path']}"
-with urlopen(url, timeout=30) as response:
-    brand = response.read()
-if hashlib.sha256(brand).hexdigest() != lock["sha256"]:
-    raise SystemExit("Shared brand checksum mismatch")
+staged = Path(os.environ.get("DOCS_BRAND_CSS") or "artifacts/docs-brand.css")
+if not staged.is_file():
+    raise SystemExit(
+        f"Missing staged brand.css at {staged}; stage it via living-proof-labs.github.io action or set DOCS_BRAND_CSS"
+    )
+brand = staged.read_bytes()
+if not brand.strip():
+    raise SystemExit(f"Staged brand.css at {staged} is empty")
 (stage / "assets").mkdir()
 (stage / "assets/brand.css").write_bytes(brand)
 sha = output("git", "rev-parse", "HEAD")
@@ -47,7 +47,6 @@ identity.update(
         "source_dirty": dirty,
         "package_version": package,
         "docs_status": "publication tracked by workflow",
-        "brand": lock,
     }
 )
 print(f"Manual: {identity['kind']} {identity['version']}; package {package}; source {sha}")
@@ -62,8 +61,7 @@ print(f"Manual: {identity['kind']} {identity['version']}; package {package}; sou
     "Source history remains available in the "
     f"[repository]({REPO}).\n\n"
     "[Machine-readable build identity](build.json). Only clean CI artifacts identify "
-    "the exact committed content; dirty local builds include uncommitted work.\n\n"
-    f"Shared brand: {lock['version']} at `{lock['commit']}`, verified by SHA-256.\n"
+    "the exact committed content; dirty local builds include uncommitted work.\n"
 )
 help_text = output(sys.executable, "-m", "livingproof_evaluator_health", "--help")
 reference = "# Reference\n\n## Commands\n\nGenerated from the installed module's native help.\n\n"
