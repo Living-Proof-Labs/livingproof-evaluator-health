@@ -57,6 +57,10 @@ jobs:
       - run: bash tools/tooling task -t Taskfile.runtime.yml docs:setup
       - run: bash tools/tooling task -t Taskfile.runtime.yml verify
       - run: bash tools/tooling task -t Taskfile.runtime.yml docs:test
+      - name: Stage shared docs theme
+        uses: Living-Proof-Labs/living-proof-labs.github.io@67d26fa686d69dc5b726962b364dcdfc776836ed # v1.1.0
+        with:
+          destination: artifacts/docs-brand.css
       - run: >-
           bash tools/tooling -e DOCS_KIND -e MANUAL_VERSION -e CANDIDATE_PACKAGE_VERSION
           -e CANDIDATE_COMMIT -e PR_NUMBER -e GITHUB_RUN_NUMBER -e GITHUB_RUN_ATTEMPT
@@ -277,6 +281,10 @@ jobs:
         run: |
           test "$(bash tools/tooling uv run --locked --no-sync --no-python-downloads python -m livingproof_evaluator_health --version)" = "livingproof-evaluator-health $RELEASE_VERSION"
           bash tools/tooling uv run --locked --no-sync --no-python-downloads python -m livingproof_evaluator_health --help
+      - name: Stage shared docs theme
+        uses: Living-Proof-Labs/living-proof-labs.github.io@67d26fa686d69dc5b726962b364dcdfc776836ed # v1.1.0
+        with:
+          destination: artifacts/docs-brand.css
       - run: >-
           bash tools/tooling -e DOCS_KIND -e MANUAL_VERSION -e RELEASE_VERSION -e RELEASE_TAG
           -e RELEASE_COMMIT task -t Taskfile.runtime.yml docs:build
