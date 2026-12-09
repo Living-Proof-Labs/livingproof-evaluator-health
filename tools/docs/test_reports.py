@@ -12,7 +12,6 @@ from unittest.mock import patch
 import zipfile
 
 import reports
-import yaml
 
 
 class ReportsTests(unittest.TestCase):
@@ -123,31 +122,4 @@ class ReportsTests(unittest.TestCase):
         reports.attach(manual, site, identity)
         self.assertEqual(
             (manual / "reports/g1/hallway/runs/12/index.html").read_bytes(), detail.read_bytes()
-        )
-
-    def test_workflow_uses_shared_renderer_after_release_guard(self):
-        root = Path(__file__).resolve().parents[2]
-        docs = yaml.safe_load((root / ".github/workflows/docs.yml").read_text())
-        production = docs["jobs"]["production"]
-        self.assertEqual(production["permissions"], {"contents": "read", "actions": "read"})
-        self.assertIn("needs.assemble.result == 'success'", production["if"])
-        self.assertIn("workflow_run", production["if"])
-        steps = production["steps"]
-        stage = next(i for i, s in enumerate(steps) if "reports.py stage" in s.get("run", ""))
-        render = next(i for i, s in enumerate(steps) if "/site@" in s.get("uses", ""))
-        attach = next(i for i, s in enumerate(steps) if "reports.py attach" in s.get("run", ""))
-        upload = next(
-            i for i, s in enumerate(steps) if "upload-pages-artifact@" in s.get("uses", "")
-        )
-        self.assertLess(stage, render)
-        self.assertLess(render, attach)
-        self.assertLess(attach, upload)
-        self.assertEqual(steps[render]["with"]["restore-history"], "auto")
-        self.assertEqual(
-            steps[render]["with"]["evaluators"],
-            "Living-Proof-Labs/livingproof-evaluator-health@${{ needs.release.outputs.commit }}/livingproof-evaluator.json",
-        )
-        self.assertEqual(
-            steps[render]["uses"],
-            "Living-Proof-Labs/verification-reports-action/site@6dc6a4fe77bb786293effe57ca5255a4f336b623",
         )

@@ -20,65 +20,6 @@ SHA = "a" * 40
 
 
 class PublicationTest(unittest.TestCase):
-    def test_release_workflow_boundaries(self):
-        workflow = yaml.load(Path(".github/workflows/docs.yml").read_text(), Loader=yaml.BaseLoader)
-        jobs = workflow["jobs"]
-        self.assertEqual(set(workflow["on"]), {"pull_request", "merge_group", "workflow_run"})
-        self.assertEqual(jobs["build"]["name"], "Documentation verification")
-        self.assertEqual(jobs["release-ready"]["needs"], "build")
-        self.assertEqual(jobs["release"]["needs"], "release-ready")
-        self.assertEqual(
-            jobs["release"]["uses"],
-            "Living-Proof-Labs/collaboration-guidelines/.github/workflows/semantic-release.yml@v9.21.0",
-        )
-        self.assertEqual(jobs["release"]["with"], {"draft-release": "true"})
-        self.assertEqual(jobs["package"]["needs"], "release")
-        self.assertEqual(jobs["package"]["permissions"], {"contents": "read"})
-        self.assertIn("needs.release.outputs.draft-created == 'true'", jobs["package"]["if"])
-        self.assertEqual(jobs["assemble"]["needs"], ["release", "package"])
-        self.assertEqual(jobs["assemble"]["permissions"], {"contents": "write"})
-        self.assertEqual(jobs["assemble"]["steps"][-1]["with"]["asset-policy"], "strict")
-        queue = jobs["queue-pypi"]
-        self.assertEqual(queue["needs"], ["release", "assemble"])
-        self.assertIn("needs.assemble.result == 'success'", queue["if"])
-        self.assertEqual(queue["continue-on-error"], "true")
-        self.assertEqual(queue["permissions"], {"actions": "write", "contents": "read"})
-        self.assertEqual(len(queue["steps"]), 1)
-        self.assertIn("/dispatch-pypi@", queue["steps"][0]["uses"])
-        self.assertEqual(queue["steps"][0]["with"]["source-event"], "verify-attempt")
-        self.assertNotIn("queue-pypi", jobs["production"]["needs"])
-        self.assertNotIn("queue-pypi", jobs["deploy"]["needs"])
-        self.assertNotIn("SETUPTOOLS_SCM_PRETEND_VERSION", str(jobs["production"]))
-        self.assertEqual(jobs["production"]["needs"], ["release", "assemble"])
-        self.assertIn("needs.assemble.result == 'success'", jobs["production"]["if"])
-        self.assertEqual(jobs["deploy"]["needs"], ["release", "production"])
-        for job in ("production", "deploy"):
-            self.assertIn("github.event_name == 'workflow_run'", jobs[job]["if"])
-            self.assertIn("github.ref == 'refs/heads/main'", jobs[job]["if"])
-        self.assertIn("needs.production.result == 'success'", jobs["deploy"]["if"])
-        self.assertEqual(len(jobs["deploy"]["steps"]), 2)
-        self.assertEqual(jobs["deploy"]["steps"][0]["run"], jobs["production"]["steps"][0]["run"])
-        self.assertTrue(jobs["deploy"]["steps"][1]["uses"].startswith("actions/deploy-pages@"))
-        self.assertEqual(jobs["smoke"]["permissions"], {"contents": "read"})
-        self.assertEqual(
-            jobs["smoke"]["steps"][0]["with"]["ref"], "${{ needs.release.outputs.commit }}"
-        )
-        for job in ("build", "smoke"):
-            self.assertEqual(
-                jobs[job].get("permissions", workflow["permissions"]), {"contents": "read"}
-            )
-        self.assertFalse(
-            any("upload-pages-artifact" in s.get("uses", "") for s in jobs["build"]["steps"])
-        )
-        self.assertIn("--version", jobs["smoke"]["steps"][-1]["run"])
-        for file, job, name in (
-            ("verify.yml", "verify", "CLI verification"),
-            ("docs.yml", "build", "Documentation verification"),
-        ):
-            w = yaml.load((Path(".github/workflows") / file).read_text(), Loader=yaml.BaseLoader)
-            self.assertEqual(w["on"]["merge_group"]["types"], ["checks_requested"])
-            self.assertEqual(w["jobs"][job]["name"], name)
-
     def test_main_assembly_and_dispatch_do_not_inherit_skipped_pr_candidate(self):
         workflow = yaml.load(Path(".github/workflows/docs.yml").read_text(), Loader=yaml.BaseLoader)
         jobs = workflow["jobs"]

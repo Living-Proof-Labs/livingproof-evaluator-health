@@ -7,8 +7,8 @@ runs:
     - name: Check out the pinned uploader metadata checker
       uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
       with:
-        repository: Living-Proof-Labs/collaboration-guidelines
-        ref: f5b701c5d4dcad7c51f48bc8b4e5544e04a5b7d0 # v9.21.0
+        repository: Living-Proof-Labs/pypi-action
+        ref: 0b04d5f1df5ba15dd58831a35e4004f4e1dfe796 # v1.2.1
         path: .release-checker
         persist-credentials: false
         sparse-checkout: |

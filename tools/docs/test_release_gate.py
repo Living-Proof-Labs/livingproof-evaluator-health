@@ -28,7 +28,7 @@ RUN = {
     "name": "Verify",
 }
 JOB = {
-    "name": "Health consumer provenance",
+    "name": "CLI verification",
     "run_id": 42,
     "run_attempt": 2,
     "head_sha": SHA,

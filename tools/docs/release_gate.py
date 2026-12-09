@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-"""Require the completed main Verify consumer proof before the release writer."""
+"""Require completed Health CLI verification on main before the release writer."""
 
 import json
 import os
@@ -28,15 +28,15 @@ def verify(event, run, jobs, branch, repository, sha):
         require(item.get("name") == "Verify", "wrong workflow name")
     require(run.get("id") == trigger.get("id"), "wrong run")
     require(run.get("run_attempt") == trigger.get("run_attempt"), "wrong run attempt")
-    matches = [job for job in jobs if job.get("name") == "Health consumer provenance"]
-    require(len(matches) == 1, "missing or duplicate Health consumer proof")
+    matches = [job for job in jobs if job.get("name") == "CLI verification"]
+    require(len(matches) == 1, "missing or duplicate Health CLI verification")
     job = matches[0]
     require(job.get("run_id") == run["id"], "proof belongs to another run")
     require(job.get("run_attempt") == run["run_attempt"], "proof belongs to another run attempt")
     require(job.get("head_sha") == sha, "proof belongs to another commit")
     require(
         job.get("status") == "completed" and job.get("conclusion") == "success",
-        "Health consumer proof did not succeed",
+        "Health CLI verification did not succeed",
     )
     require(branch.get("protected") is True, "main is not protected")
     require(branch.get("commit", {}).get("sha") == sha, "Verify was superseded on main")
@@ -68,7 +68,9 @@ def main():
     run = api(attempt_path)
     jobs = api(f"{attempt_path}/jobs?per_page=100", True)
     verify(event, run, jobs, api("branches/main"), repository, sha)
-    print(f"Release authorized by Verify {run_id} attempt {attempt} and Health proof at {sha}")
+    print(
+        f"Release authorized by Verify {run_id} attempt {attempt} and Health CLI verification at {sha}"
+    )
 
 
 if __name__ == "__main__":

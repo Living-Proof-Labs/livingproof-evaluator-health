@@ -22,7 +22,7 @@ jobs:
     if: github.event_name == 'pull_request' && github.base_ref == 'main'
     permissions:
       contents: read
-    uses: Living-Proof-Labs/collaboration-guidelines/.github/workflows/semantic-release-candidate.yml@v9.21.0
+    uses: Living-Proof-Labs/release-action/.github/workflows/semantic-release-candidate.yml@a321e44e4a04d56d5b8880e89df9474592bee4d7 # v1.4.7
   build:
     name: Documentation verification
     needs: candidate
@@ -86,7 +86,7 @@ jobs:
         with:
           ref: ${{ github.sha }}
           persist-credentials: false
-      - name: Require successful exact-commit Verify and Health consumer provenance
+      - name: Require successful exact-commit Health CLI verification
         env:
           GH_TOKEN: ${{ github.token }}
         run: python3 tools/docs/release_gate.py
@@ -95,7 +95,7 @@ jobs:
     if: ${{ !cancelled() && needs.release-ready.result == 'success' && github.event_name == 'workflow_run' && github.ref == 'refs/heads/main' && github.ref_protected }}
     permissions:
       contents: write
-    uses: Living-Proof-Labs/collaboration-guidelines/.github/workflows/semantic-release.yml@v9.21.0
+    uses: Living-Proof-Labs/release-action/.github/workflows/semantic-release.yml@a321e44e4a04d56d5b8880e89df9474592bee4d7 # v1.4.7
     with:
       draft-release: true
   package:
@@ -166,7 +166,7 @@ jobs:
         working-directory: dist
         run: sha256sum --check --strict SHA256SUMS
       - name: Publish the immutable release and verify anonymous downloads
-        uses: Living-Proof-Labs/collaboration-guidelines/.github/actions/publish-draft-release@f5b701c5d4dcad7c51f48bc8b4e5544e04a5b7d0 # v9.21.0
+        uses: Living-Proof-Labs/collaboration-guidelines/.github/actions/publish-draft-release@59cec5fde43b3a7dc12e5fb920787ae98be34c98 # v10.0.3
         with:
           tag: ${{ needs.release.outputs.git-tag }}
           asset-policy: strict
@@ -199,14 +199,17 @@ jobs:
       group: queue-pypi-${{ needs.release.outputs.git-tag }}
       cancel-in-progress: false
     steps:
-      - uses: Living-Proof-Labs/collaboration-guidelines/.github/actions/dispatch-pypi@f5b701c5d4dcad7c51f48bc8b4e5544e04a5b7d0 # v9.21.0
+      - uses: Living-Proof-Labs/pypi-action/.github/actions/dispatch-pypi@0b04d5f1df5ba15dd58831a35e4004f4e1dfe796 # v1.2.1
         with:
           tag: ${{ needs.release.outputs.git-tag }}
           source-sha: ${{ needs.release.outputs.commit }}
           source-event: verify-attempt
   production:
     needs: [release, assemble]
-    if: ${{ !cancelled() && needs.assemble.result == 'success' && github.event_name == 'workflow_run' && github.ref == 'refs/heads/main' }}
+    # Paused: this job still needs artifacts from the retired Reports Action. See #45.
+    if: ${{ false }}
+    outputs:
+      history-cutoff: ${{ steps.history.outputs.cutoff }}
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     permissions:
@@ -259,6 +262,10 @@ jobs:
               raise SystemExit('Missing published stable GitHub Release')
           print('Verified published release', tag, commit)
           PYCODE
+          if [[ -n "${RECOVERY_CUTOFF:-}" ]]; then
+            [[ "$RECOVERY_CUTOFF" =~ ^[0-9]+$ ]]
+            test "$(date -u +%s)" -lt "$RECOVERY_CUTOFF"
+          fi
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           ref: ${{ needs.release.outputs.commit }}
@@ -278,15 +285,35 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: python3 tools/docs/reports.py stage artifacts/published-consumer
+      # Use the same released history verifier as the site action below.
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          repository: Living-Proof-Labs/verification-reports-action
+          ref: eccf43c4320415819b999fa626e3d33b1253600f # v6.2.8
+          path: artifacts/history-action
+          sparse-checkout: src
+          persist-credentials: false
+      - name: Admit only the verified legacy Health report if native history is unavailable
+        id: history
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PYTHONPATH: artifacts/history-action/src
+        run: python3 tools/docs/legacy_health_history.py prepare
       - name: Build the public reports section with the released site action
-        uses: Living-Proof-Labs/verification-reports-action/site@6dc6a4fe77bb786293effe57ca5255a4f336b623 # v6.2.6
+        uses: Living-Proof-Labs/verification-reports-action/site@581960fd5fc61380801d1101023d97040f4c7e92 # v6.3.8
         with:
           runs-dir: artifacts/published-consumer/report
           output-dir: artifacts/reports-site/reports
           evaluators: Living-Proof-Labs/livingproof-evaluator-health@${{ needs.release.outputs.commit }}/livingproof-evaluator.json
           site-url: https://docs.livingprooflabs.com/livingproof-evaluator-health/
-          restore-history: auto
+          restore-history: ${{ steps.history.outputs.restore }}
           upload-artifact: 'false'
+      - name: Require the original report and live baseline to remain exact
+        if: steps.history.outputs.restore == 'false'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PYTHONPATH: artifacts/history-action/src
+        run: python3 tools/docs/legacy_health_history.py check
       - name: Attach verified reports to the released manual
         run: python3 tools/docs/reports.py attach artifacts/site artifacts/reports-site/reports artifacts/published-consumer/publication.json
       - uses: actions/upload-pages-artifact@56afc609e74202658d3ffba0e8f6dda462b719fa # v3.0.1
@@ -310,6 +337,7 @@ jobs:
       RELEASE_VERSION: ${{ needs.release.outputs.version }}
       RELEASE_TAG: ${{ needs.release.outputs.git-tag }}
       RELEASE_COMMIT: ${{ needs.release.outputs.commit }}
+      RECOVERY_CUTOFF: ${{ needs.production.outputs.history-cutoff }}
     steps:
       - name: Require published release at current protected main
         env:
@@ -351,6 +379,10 @@ jobs:
               raise SystemExit('Missing published stable GitHub Release')
           print('Verified published release', tag, commit)
           PYCODE
+          if [[ -n "${RECOVERY_CUTOFF:-}" ]]; then
+            [[ "$RECOVERY_CUTOFF" =~ ^[0-9]+$ ]]
+            test "$(date -u +%s)" -lt "$RECOVERY_CUTOFF"
+          fi
       - id: deployment
         uses: actions/deploy-pages@d6db90164ac5ed86f2b6aed7e0febac5b3c0c03e # v4.0.5
   smoke:
