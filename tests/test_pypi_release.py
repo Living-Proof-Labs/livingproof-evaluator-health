@@ -1,13 +1,14 @@
 # SPDX-License-Identifier: Apache-2.0
 import hashlib
 import importlib.util
+import os
+import subprocess
 from pathlib import Path
 
 import pytest
 
-SPEC = importlib.util.spec_from_file_location(
-    "pypi_release", Path(__file__).resolve().parents[1] / "tools/release/pypi.py"
-)
+ROOT = Path(__file__).resolve().parents[1]
+SPEC = importlib.util.spec_from_file_location("pypi_release", ROOT / "tools/release/pypi.py")
 release = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(release)
 TAG = "v1.6.0"
@@ -159,3 +160,45 @@ def test_verify_staged_keeps_the_stage_checksums(tmp_path, monkeypatch, mutation
     else:
         release.verify_staged(TAG, tmp_path, manifest.removesuffix("\n"))
         assert calls == [(tmp_path, TAG)]
+
+
+@pytest.mark.parametrize(
+    ("oidc_name", "oidc_value"),
+    [
+        (None, ""),
+        ("ACTIONS_ID_TOKEN_REQUEST_TOKEN", ""),
+        ("ACTIONS_ID_TOKEN_REQUEST_URL", ""),
+        ("ACTIONS_ID_TOKEN_REQUEST_TOKEN", "fixture"),
+        ("ACTIONS_ID_TOKEN_REQUEST_URL", "fixture"),
+    ],
+)
+def test_metadata_checker_uses_the_image_and_refuses_oidc(tmp_path, oidc_name, oidc_value):
+    tools = tmp_path / "tools"
+    tools.mkdir()
+    (tools / "tooling").write_text('printf "%s\\n" "$@"\n')
+    env = {
+        key: value for key, value in os.environ.items() if not key.startswith("ACTIONS_ID_TOKEN_")
+    }
+    if oidc_name:
+        env[oidc_name] = oidc_value
+    result = subprocess.run(
+        ["bash", str(ROOT / "tools/release/check-pypi-metadata.sh")],
+        cwd=tmp_path,
+        env=env,
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    if oidc_name:
+        assert result.returncode != 0
+        assert not result.stdout
+        assert "not in a job with OIDC credentials" in result.stderr
+    else:
+        assert result.returncode == 0
+        assert result.stdout.splitlines() == [
+            "env",
+            "GITHUB_WORKSPACE=/workspace",
+            "METADATA_PACKAGES_DIR=pypi-dist",
+            "node",
+            ".release-checker/.github/actions/check-pypi-metadata/check.mjs",
+        ]
