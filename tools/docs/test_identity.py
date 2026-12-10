@@ -59,7 +59,7 @@ class IdentityTest(unittest.TestCase):
         # Isolated fixture only: no tag is added to this checkout or any remote.
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
-            for file in ("pyproject.toml", "README.md", "LICENSE"):
+            for file in ("pyproject.toml", "README.md", "LICENSE", "uv.lock"):
                 shutil.copy(file, root / file)
             shutil.copytree("src", root / "src", ignore=shutil.ignore_patterns("__pycache__"))
 
