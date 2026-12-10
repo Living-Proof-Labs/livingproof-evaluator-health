@@ -26,42 +26,6 @@ jobs:
           bash tools/tooling sh -ec 'python3 --version; uv --version; task --version'
       - run: bash tools/tooling task -t Taskfile.runtime.yml setup
       - run: bash tools/tooling task -t Taskfile.runtime.yml verify
-      - name: Build candidate wheel and source archive in the shared image
-        run: |
-          test ! -e pypi-dist
-          bash tools/tooling uv --no-config build --no-create-gitignore --out-dir pypi-dist
-      - name: Check metadata against the uploader runtime in the shared image
-        uses: ./.github/actions/check-release-metadata
-      - name: Require the same checker to reject invalid wheel metadata
-        run: |
-          trap 'rm -rf pypi-dist' EXIT
-          bash tools/tooling python3 - <<'PYFIXTURE'
-          import re
-          from pathlib import Path
-          from zipfile import ZipFile
-
-          wheel, = Path("pypi-dist").glob("*.whl")
-          copy = wheel.with_suffix(".fixture")
-          with ZipFile(wheel) as original, ZipFile(copy, "w") as fixture:
-              metadata, = (name for name in original.namelist() if name.endswith(".dist-info/METADATA"))
-              for member in original.infolist():
-                  raw = original.read(member)
-                  if member.filename == metadata:
-                      raw, count = re.subn(rb"(?m)^Metadata-Version: [^\r\n]+", b"Metadata-Version: 9.9", raw)
-                      if count != 1:
-                          raise ValueError("Expected one Metadata-Version field in candidate wheel")
-                  fixture.writestr(member, raw)
-          copy.replace(wheel)
-          PYFIXTURE
-          log="$RUNNER_TEMP/health-invalid-metadata.log"
-          if bash tools/release/check-pypi-metadata.sh >"$log" 2>&1; then
-            cat "$log"
-            echo "The strict checker accepted Metadata-Version 9.9." >&2
-            exit 1
-          fi
-          cat "$log"
-          grep -F "InvalidDistribution:" "$log"
-          grep -F "'9.9'" "$log"
       - name: Publish individual test results
         id: report
         if: ${{ !cancelled() && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) }}
@@ -96,21 +60,75 @@ jobs:
             echo "Raw JUnit artifact: junit-$GITHUB_SHA (14 days)."
             echo "Fork PRs retain artifacts; individual Checks publication is unavailable."
           } >> "$GITHUB_STEP_SUMMARY"
+  verify-archives:
+    name: Candidate archive verification (${{ matrix.arch }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {arch: amd64, runner: ubuntu-24.04}
+          - {arch: arm64, runner: ubuntu-24.04-arm}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Build and clean-install exact candidate archives in the shared image
+        run: bash tools/tooling python3 tools/release/pypi.py v0.0.0 pypi-dist candidate "$GITHUB_SHA"
+      - name: Check metadata against the uploader runtime in the shared image
+        uses: ./.github/actions/check-release-metadata
+      - name: Require the same checker to reject invalid wheel metadata
+        run: |
+          trap 'rm -rf pypi-dist' EXIT
+          bash tools/tooling python3 - <<'PYFIXTURE'
+          import re
+          from pathlib import Path
+          from zipfile import ZipFile
+
+          wheel, = Path("pypi-dist").glob("*.whl")
+          copy = wheel.with_suffix(".fixture")
+          with ZipFile(wheel) as original, ZipFile(copy, "w") as fixture:
+              metadata, = (name for name in original.namelist() if name.endswith(".dist-info/METADATA"))
+              for member in original.infolist():
+                  raw = original.read(member)
+                  if member.filename == metadata:
+                      raw, count = re.subn(rb"(?m)^Metadata-Version: [^\r\n]+", b"Metadata-Version: 9.9", raw)
+                      if count != 1:
+                          raise ValueError("Expected one Metadata-Version field in candidate wheel")
+                  fixture.writestr(member, raw)
+          copy.replace(wheel)
+          PYFIXTURE
+          log="$RUNNER_TEMP/health-invalid-metadata.log"
+          if bash tools/release/check-pypi-metadata.sh >"$log" 2>&1; then
+            cat "$log"
+            echo "The strict checker accepted Metadata-Version 9.9." >&2
+            exit 1
+          fi
+          cat "$log"
+          grep -F "InvalidDistribution:" "$log"
+          grep -F "'9.9'" "$log"
   verification-gate:
     name: Repository verification gate
-    # Report the prerequisite's actual outcome even when that job fails or skips.
+    # Report both prerequisites' actual outcomes even when they fail or skip.
     if: ${{ always() }}
-    needs: [verify]
+    needs: [verify, verify-archives]
     runs-on: ubuntu-24.04
     timeout-minutes: 2
     permissions: {}
     env:
       VERIFY_RESULT: ${{ needs.verify.result }}
+      ARCHIVE_RESULT: ${{ needs.verify-archives.result }}
     steps:
-      - name: Require successful CLI verification
+      - name: Require CLI and native archive verification
         run: |
           if [[ "$VERIFY_RESULT" != success ]]; then
             printf 'CLI verification must succeed; got %s.\n' "${VERIFY_RESULT:-missing}" >&2
             exit 1
           fi
-          printf 'CLI verification passed.\n'
+          if [[ "$ARCHIVE_RESULT" != success ]]; then
+            printf 'Both native candidate archive checks must succeed; got %s.\n' "${ARCHIVE_RESULT:-missing}" >&2
+            exit 1
+          fi
+          printf 'CLI and both native archive checks passed.\n'

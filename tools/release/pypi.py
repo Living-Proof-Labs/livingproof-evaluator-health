@@ -19,6 +19,7 @@ ROOT = Path(__file__).resolve().parents[2]
 REPO = "Living-Proof-Labs/livingproof-evaluator-health"
 PROJECT = "livingproof-evaluator-health"
 MODULE = "livingproof_evaluator_health"
+CANDIDATE_TAG = "v0.0.0"
 TAG_RE = r"v(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)"
 SHA_RE = r"[0-9a-f]{40}"
 ID_RE = r"[1-9][0-9]*"
@@ -34,8 +35,11 @@ def run(*args, cwd=ROOT):
     return subprocess.check_output(args, cwd=cwd, text=True).strip()
 
 
-def names(tag):
-    require(re.fullmatch(TAG_RE, tag) and tag != "v0.0.0", "expected a stable release tag")
+def names(tag, *, candidate=False):
+    if candidate:
+        require(tag == CANDIDATE_TAG, "expected the test-only candidate version")
+    else:
+        require(re.fullmatch(TAG_RE, tag) and tag != CANDIDATE_TAG, "expected a stable release tag")
     version = tag[1:]
     return (f"{MODULE}-{version}-py3-none-any.whl", f"{MODULE}-{version}.tar.gz")
 
@@ -47,8 +51,8 @@ def checksums(directory, filenames):
     )
 
 
-def verify_pair(directory, tag, manifest=False):
-    filenames = names(tag)
+def verify_pair(directory, tag, manifest=False, *, candidate=False):
+    filenames = names(tag, candidate=candidate)
     expected = set(filenames) | ({"SHA256SUMS"} if manifest else set())
     require({file.name for file in directory.iterdir()} == expected, "wrong release asset set")
     for path in directory.iterdir():
@@ -56,8 +60,8 @@ def verify_pair(directory, tag, manifest=False):
     return checksums(directory, filenames)
 
 
-def verify_metadata(directory, tag):
-    wheel, sdist = names(tag)
+def verify_metadata(directory, tag, *, candidate=False):
+    wheel, sdist = names(tag, candidate=candidate)
     version = tag[1:]
     root = f"{MODULE}-{version}"
     with ZipFile(directory / wheel) as archive:
@@ -86,8 +90,8 @@ def verify_metadata(directory, tag):
         )
 
 
-def smoke(directory, tag):
-    for filename in names(tag):
+def smoke(directory, tag, *, candidate=False):
+    for filename in names(tag, candidate=candidate):
         with tempfile.TemporaryDirectory(prefix="health-release-") as working:
             root = Path(working)
             run(
@@ -107,7 +111,7 @@ def smoke(directory, tag):
                 cwd=root,
             )
             run("uv", "--no-config", "pip", "check", "--python", python, cwd=root)
-            cli = (python, "-m", MODULE)
+            cli = (python, "-I", "-m", MODULE)
             require(run(*cli, "--version", cwd=root) == f"{PROJECT} {tag[1:]}", "wrong CLI version")
             require("--evidence" in run(*cli, "--help", cwd=root), "missing per-trial CLI")
             fixture = ROOT / "tests/fixtures/original-recording"
@@ -149,21 +153,43 @@ def smoke(directory, tag):
             print(f"Verified clean {tag} install and both Health CLI paths: {filename}", flush=True)
 
 
+def build_and_smoke(directory, tag, *, candidate=False):
+    require(not directory.exists(), "archive output directory must not exist")
+    # Scope the sentinel to the non-publishing candidate build. It cannot pass names()
+    # on either release path.
+    command = ("env", f"SETUPTOOLS_SCM_PRETEND_VERSION={tag[1:]}") if candidate else ()
+    run(
+        *command, "uv", "--no-config", "build", "--no-create-gitignore", "--out-dir", str(directory)
+    )
+    manifest = verify_pair(directory, tag, candidate=candidate)
+    verify_metadata(directory, tag, candidate=candidate)
+    smoke(directory, tag, candidate=candidate)
+    require(
+        verify_pair(directory, tag, candidate=candidate) == manifest,
+        "asset bytes changed during verification",
+    )
+    return manifest
+
+
 def package(tag, directory):
-    verify_names = names(tag)
+    names(tag)
     require(
         run("git", "rev-parse", "HEAD") == run("git", "rev-parse", f"refs/tags/{tag}^{{commit}}"),
         "package checkout must be the exact tagged release",
     )
-    require(not directory.exists(), "release output directory must not exist")
-    run("uv", "--no-config", "build", "--no-create-gitignore", "--out-dir", str(directory))
-    manifest = verify_pair(directory, tag)
-    verify_metadata(directory, tag)
-    smoke(directory, tag)
-    require(
-        checksums(directory, verify_names) == manifest, "asset bytes changed during verification"
-    )
+    manifest = build_and_smoke(directory, tag)
     (directory / "SHA256SUMS").write_text(manifest, encoding="ascii")
+
+
+def candidate(tag, source, directory):
+    names(tag, candidate=True)
+    require(
+        re.fullmatch(SHA_RE, source) and run("git", "rev-parse", "HEAD") == source,
+        "candidate checkout must be the exact requested commit",
+    )
+    require(not run("git", "status", "--porcelain"), "candidate checkout must be clean")
+    print(f"Checking candidate archives built from {source}", flush=True)
+    build_and_smoke(directory, tag, candidate=True)
 
 
 def api(path):
@@ -316,6 +342,8 @@ def main():
     parser.add_argument("directory", type=Path)
     commands = parser.add_subparsers(dest="command", required=True)
     commands.add_parser("package", help="build and test one exact tagged release")
+    proof = commands.add_parser("candidate", help="build and test a non-publishing candidate")
+    proof.add_argument("source")
     receiver = commands.add_parser("stage", help="authenticate and stage original release bytes")
     commands.add_parser("verify-staged", help="clean-install the exact staged release archives")
     receiver.add_argument("source")
@@ -325,6 +353,8 @@ def main():
     args = parser.parse_args()
     if args.command == "package":
         package(args.tag, args.directory.resolve())
+    elif args.command == "candidate":
+        candidate(args.tag, args.source, args.directory.resolve())
     elif args.command == "stage":
         stage(args.tag, args.source, args.run_id, args.run_attempt, args.directory.resolve())
     else:
