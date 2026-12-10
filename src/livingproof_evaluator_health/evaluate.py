@@ -3,22 +3,25 @@
 
 from functools import cached_property
 import hashlib
-from importlib.metadata import version
+from importlib.metadata import distribution, version
 import json
 from pathlib import Path
 import re
 import stat
 import tempfile
+import tomllib
 
 from livingproof_health.bounds import Limits, records
 from livingproof_health.recording import read_mcap
 from livingproof_health.snapshots import snapshot_to_wire
 from mcap.records import Channel, Message, Schema, Statistics
 
+from .identity import PACKAGE
 from .structure import validate_sections
 from .observations import validate_observation
 
-HEALTH_SHA256 = "1b7f2cea7862705ab59eff95f63d5198f5b87d79dca78c8d13fbdfbb0e7baec2"
+HEALTH_PACKAGE = "livingproof-health"
+HEALTH_PIN = re.compile(r"livingproof-health==([0-9]+\.[0-9]+\.[0-9]+)")
 LIMITS = Limits()
 MAX_DOCUMENT_BYTES = 4 << 20
 
@@ -26,6 +29,46 @@ MAX_DOCUMENT_BYTES = 4 << 20
 def require(condition, message):
     if not condition:
         raise ValueError(message)
+
+
+def _health_provenance():
+    """Record the installed version and the corresponding locked PyPI wheel digest."""
+    evaluator = distribution(PACKAGE)
+    pins = [
+        match[1]
+        for requirement in evaluator.requires or ()
+        if (match := HEALTH_PIN.fullmatch(requirement))
+    ]
+    require(len(pins) == 1, "Evaluator must declare one exact Health version")
+    installed = version(HEALTH_PACKAGE)
+    require(
+        installed == pins[0], f"Installed Health {installed} does not match pinned Health {pins[0]}"
+    )
+
+    lock = Path(__file__).with_name("runtime-lock.toml")
+    if not lock.is_file():
+        # Normal wheels (including those built from the source archive) must
+        # carry their lock. Only a confirmed editable install uses the checkout.
+        origin = json.loads(evaluator.read_text("direct_url.json") or "{}")
+        require(
+            origin.get("dir_info", {}).get("editable") is True,
+            "Evaluator wheel is missing its runtime dependency lock",
+        )
+        lock = Path(__file__).resolve().parents[2] / "uv.lock"
+    packages = tomllib.loads(lock.read_text(encoding="utf-8"))["package"]
+    matches = [pkg for pkg in packages if pkg["name"] == HEALTH_PACKAGE]
+    require(
+        len(matches) == 1 and matches[0]["version"] == installed,
+        f"Health {installed} does not match the evaluator runtime lock",
+    )
+    wheels = matches[0].get("wheels", [])
+    require(len(wheels) == 1, "Expected one locked Health wheel")
+    wheel_hash = wheels[0]["hash"].removeprefix("sha256:")
+    require(
+        wheels[0]["hash"] == f"sha256:{wheel_hash}" and sha(wheel_hash),
+        "Invalid Health wheel SHA-256",
+    )
+    return installed, wheel_hash
 
 
 def digest(data):
@@ -112,6 +155,10 @@ class ManifestContext:
         )
 
     @cached_property
+    def health_provenance(self):
+        return _health_provenance()
+
+    @cached_property
     def manifest(self):
         return document(self.manifest_path)
 
@@ -190,7 +237,7 @@ def inspect_mcap(path):
 def evaluate(evidence, media, index, disabled=False, *, context=None):
     if context is None:
         context = ManifestContext(evidence, media)
-    require(version("livingproof-health") == "1.5.9", "Expected pinned Health 1.5.9")
+    health_version, health_wheel_sha256 = context.health_provenance
     manifest, manifest_hash = context.manifest
     require(
         manifest.get("format") == "livingproof-hallway-evidence/2.0.0",
@@ -208,8 +255,8 @@ def evaluate(evidence, media, index, disabled=False, *, context=None):
     result = {
         "format": "livingproof-evaluator-health/1",
         "evaluator_version": version("livingproof-evaluator-health"),
-        "health_version": version("livingproof-health"),
-        "health_wheel_sha256": HEALTH_SHA256,
+        "health_version": health_version,
+        "health_wheel_sha256": health_wheel_sha256,
         "trial": {
             "run_id": run_id,
             "configuration": configuration,
