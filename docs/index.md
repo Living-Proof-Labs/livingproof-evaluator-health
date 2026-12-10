@@ -15,21 +15,21 @@ Start with the [development and installation guide](guide.md),
 samples and minimum recorded height 0.74637 m at 4.44 seconds in world frame.
 This says nothing about between-sample behavior or physical robot health.
 
-Documentation is published only after verified protected-main release.
-The [version and source](version.md) page identifies each build.
+The [version and source](version.md) page identifies this build. Current source
+and PR previews can be newer than the live manual. To check what is deployed,
+read the public [build identity](https://docs.livingprooflabs.com/livingproof-evaluator-health/build.json).
+See [#45](https://github.com/Living-Proof-Labs/livingproof-evaluator-health/issues/45)
+for the publication pause.
 
 ## Reports
 
-[Open the Health consumer reports](https://docs.livingprooflabs.com/livingproof-evaluator-health/reports/),
-then select a scenario and run to inspect its Health detail and Recorded data.
-These are public deterministic G1 simulator examples, not customer or physical
-robot recordings. Health is the only **declared** evaluator; the pinned Reports
-Action v3.12.5 / Verifier v3.1.5 also displays Scenario through its legacy wrapper.
-Health remains advisory and does not change the report grade.
+[Open the archived Health report](https://docs.livingprooflabs.com/livingproof-evaluator-health/reports/).
+It shows one public G1 simulator run. The older Reports Action also displayed
+Scenario through its legacy wrapper; Health was advisory and did not change the
+grade. This is not a customer recording or an assessment of a physical robot.
 
-Publication uses only the successful same-repository main Verify run and attempt
-for the immutable manual release. The reports' `publication.json` records that
-release commit, source run and artifact ZIP digests. PR artifacts are review-only
-and never copied into the public manual. The shared site action retains previous
-published runs; bulky evidence follows its seven-day retention policy. If recorded
-data has expired, the retained report does not imply that its download is available.
+The archive's [publication record](https://docs.livingprooflabs.com/livingproof-evaluator-health/reports/publication.json)
+identifies the original release, source run and artifact digests. A newer manual
+must preserve that identity and its existing report routes. Current PR previews
+do not publish or replace the archive. Archived links are not a promise that a
+recording remains downloadable indefinitely.
