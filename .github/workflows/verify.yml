@@ -96,3 +96,21 @@ jobs:
             echo "Raw JUnit artifact: junit-$GITHUB_SHA (14 days)."
             echo "Fork PRs retain artifacts; individual Checks publication is unavailable."
           } >> "$GITHUB_STEP_SUMMARY"
+  verification-gate:
+    name: Repository verification gate
+    # Report the prerequisite's actual outcome even when that job fails or skips.
+    if: ${{ always() }}
+    needs: [verify]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 2
+    permissions: {}
+    env:
+      VERIFY_RESULT: ${{ needs.verify.result }}
+    steps:
+      - name: Require successful CLI verification
+        run: |
+          if [[ "$VERIFY_RESULT" != success ]]; then
+            printf 'CLI verification must succeed; got %s.\n' "${VERIFY_RESULT:-missing}" >&2
+            exit 1
+          fi
+          printf 'CLI verification passed.\n'
