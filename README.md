@@ -1,9 +1,10 @@
 # Living Proof Labs health evaluator
 
 **Start here: [documentation source / preview instructions](docs/index.md).**
-Build locally or download the PR preview until post-merge publication is verified.
-The configured [Pages destination](https://docs.livingprooflabs.com/livingproof-evaluator-health/)
-is not a claim that deployment has completed.
+Build locally or download the Documentation workflow's PR preview for current
+instructions. The [live manual](https://docs.livingprooflabs.com/livingproof-evaluator-health/)
+still serves v1.5.0 with its original report history. Updating that site is paused
+and tracked in [#45](https://github.com/Living-Proof-Labs/livingproof-evaluator-health/issues/45).
 
 Deterministic standalone recorded-trial Health observations, tracked in
 [#4](https://github.com/Living-Proof-Labs/livingproof-evaluator-health/issues/4).
@@ -67,18 +68,16 @@ uv run --locked --no-sync python -m livingproof_evaluator_health --version
 ```
 
 No arguments prints help successfully. Unsupported arguments fail with exit code 2.
-Version comes from installed package metadata via hatch-vcs, as in the evaluator
-siblings; before a release tag it is a development version. On a released tag,
-the installed CLI reports that stable version. The shared semantic-release workflow
-creates a GitHub Release and tag after verified protected-main
-integration; only then is the versioned production manual built and deployed.
-The release waits for the same-commit protected-main Verify run, including its
-`Health consumer provenance` assertion. The [consumer example](tests/consumer/README.md)
-declares only Health; pinned Verifier v3.1.5 still evaluates Scenario through
-its legacy wrapper. This is not a sole-evaluator-process claim.
+Version comes from installed package metadata. The shared release workflow waits
+for successful CLI verification on the same protected-main commit. Stable
+[GitHub Releases](https://github.com/Living-Proof-Labs/livingproof-evaluator-health/releases)
+include a wheel, source archive and checksums. The package also publishes to
+[PyPI](https://pypi.org/project/livingproof-evaluator-health/). There is no dedicated
+container image release.
 
-No PyPI package or container image is published. See the
-[release and publication gate](docs/verification.md#publication-gate).
+The [consumer example](tests/consumer/README.md) is historical. Current verification
+exercises the CLI and recorded replay from a clean install, not the retired
+Reports Action consumer. See the [release and publication gate](docs/verification.md#publication-gate).
 
 The package and `python -m` naming follow
 [livingproof-evaluator-run](https://github.com/Living-Proof-Labs/livingproof-evaluator-run)

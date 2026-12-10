@@ -81,10 +81,13 @@ no interpolation, morphology rule, threshold, grade or healthy verdict.
 
 ## Install the released source in isolation
 
-Use Python 3.12 and uv 0.12.23 in a new working directory. This verified
-example installs immutable release **v1.1.0**, whose tag resolves to
-`3d0b4b211d93ea2b559ed08e65dbc31217e18015`. The normal release workflow publishes
-GitHub source releases, not evaluator wheel assets.
+For current packages, see [PyPI](https://pypi.org/project/livingproof-evaluator-health/)
+or the wheel, source archive and checksums on
+[GitHub Releases](https://github.com/Living-Proof-Labs/livingproof-evaluator-health/releases).
+
+The historical example below reproduces immutable v1.1.0 from source in a new
+working directory with Python 3.12 and uv 0.12.23. Its installation constraints
+apply to that old release, not the current package.
 
 Set `HEALTH_EVIDENCE` and `HEALTH_MEDIA` to absolute paths to your recorded trial's
 evidence and media directories. For the retained known-answer fixture, use
@@ -110,11 +113,10 @@ conflicting source URLs in uv. Keep this evaluator in its own environment.
 The common dependency is pinned to its released wheel URL and SHA-256, and the
 Health wheel pins its transitive runtime dependencies.
 
-`task verify` executes the exact block above in a temporary directory against
-this pinned immutable source, checking the stable installed version and repeated
-known-answer replay. This is a historical released-source installation regression;
-the separate candidate-wheel check tests current code. A future release still
-requires verification of its own immutable tag/commit and installed stable version.
+The historical source install is separate from current verification.
+`task verify` now builds and clean-installs a candidate wheel and exercises
+recorded-trial replay. Each stable release still needs its own tag and package
+verification.
 
 ## Install a locally built candidate wheel
 
@@ -161,9 +163,10 @@ invoke the host Docker wrappers recursively.
 
 The PR's **Documentation** workflow builds the exact PR head and uploads
 `docs-SOURCE_SHA`, retained for 14 days. Download and extract it, then inspect its
-index and Version and source page. PR previews have no live public URL and use a unique shared candidate version.
-After verification, protected main releases the evaluator and publishes its versioned
-manual through the [publication gate](verification.md#publication-gate).
+index and Version and source page. PR previews have no live public URL and use a
+unique shared candidate version. The evaluator release remains active, but
+production manual deployment is paused. See the
+[publication gate](verification.md#publication-gate) for the distinction.
 
 ## Recorded base height against a scenario criterion
 
