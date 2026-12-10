@@ -126,7 +126,7 @@ docs = [
 [package.metadata]
 requires-dist = [
     { name = "livingproof-common", specifier = "==1.0.56" },
-    { name = "livingproof-health", specifier = "==1.5.9" },
+    { name = "livingproof-health", specifier = "==1.6.2" },
 ]
 
 [package.metadata.requires-dev]
@@ -140,7 +140,7 @@ docs = [{ name = "zensical", specifier = "==0.0.73" }]
 
 [[package]]
 name = "livingproof-health"
-version = "1.5.9"
+version = "1.6.2"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "click" },
@@ -149,9 +149,9 @@ dependencies = [
     { name = "mcap" },
     { name = "zstandard" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/46/3c/5aab9e76d94a775b5cb1f2e80e3db4bb89505ab4caac43f7f47da0cef018/livingproof_health-1.5.9.tar.gz", hash = "sha256:f1bf80e328ed941a298260365c46ea459ad176e2632f3fa0eb4759f3102e86db", size = 556926, upload-time = "2026-12-02T12:47:10.537Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/9c/aa/d1fd2c86c8e50f1059c3004cc53caf37cba5dfe3e2a1f84423096df216e7/livingproof_health-1.6.2.tar.gz", hash = "sha256:ba30806a853088452486a48c1adaccc35c8efb221764c3f324a294c5eeef59d5", size = 575621, upload-time = "2026-12-10T07:59:09.221Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/c9/3f/2114751876dd3b3537509af7d3b9608380955f39cc80aa8edefb1654679d/livingproof_health-1.5.9-py3-none-any.whl", hash = "sha256:1b7f2cea7862705ab59eff95f63d5198f5b87d79dca78c8d13fbdfbb0e7baec2", size = 22943, upload-time = "2026-12-02T12:47:09.375Z" },
+    { url = "https://files.pythonhosted.org/packages/75/31/71f4878ff1fa3dde05bb34b8dfe083dcb89d49dcc738e0a8ece5a4e5bbac/livingproof_health-1.6.2-py3-none-any.whl", hash = "sha256:39e5c4efba3f0ef5569ca4e9bf2223f79de6a58de8abda578c152eaeafdfdebb", size = 22945, upload-time = "2026-12-10T07:59:08.239Z" },
 ]
 
 [[package]]
@@ -204,15 +204,15 @@ wheels = [
 
 [[package]]
 name = "mcap"
-version = "1.3.0"
+version = "1.6.0"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "lz4" },
     { name = "zstandard" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/a2/ca/9b0f31eddb3c3261d25059e5f70cc2021e5ce0fe85c1d8012f6cdda50afa/mcap-1.3.0.tar.gz", hash = "sha256:5f0d5826ba3b8418508c1d992bada4c5744073f1b3e6d685579f0aca0389fb2f", size = 21593, upload-time = "2025-06-19T04:48:24.068Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/ca/6a/5039c5204c30478a27c9bd28ef2b5d1e947cae35b2636fae786ff777c1c6/mcap-1.6.0.tar.gz", hash = "sha256:d9aa1d9706ada964740536c7598b735a5aab677493d52c2be59fbd7467ec5664", size = 25657, upload-time = "2026-10-19T17:48:51.008Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/e2/8e/e974e3883872d9a255eb549e6a3c31db9f8fa8a130fb644487511cbf7a4b/mcap-1.3.0-py3-none-any.whl", hash = "sha256:6262a68cd5a9ed7f8fe8fa6330412a87949842782ab42a4800cd033d0f38e4cd", size = 20634, upload-time = "2025-06-19T04:48:22.837Z" },
+    { url = "https://files.pythonhosted.org/packages/cd/15/fa7ff687a128ec51084a48fb1e039b247a9add47b974c125278d97f370be/mcap-1.6.0-py3-none-any.whl", hash = "sha256:7cd37fba2cf51d033f2139ca837d2ed3024dcec3cd9f8ecdf3d4d15930df6e17", size = 21955, upload-time = "2026-10-19T17:48:49.61Z" },
 ]
 
 [[package]]
