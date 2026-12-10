@@ -1,3 +1,15 @@
 {
-  "extends": ["github>Living-Proof-Labs/collaboration-guidelines:renovate-preset#v10.0.10"]
+  "extends": [
+    "github>Living-Proof-Labs/collaboration-guidelines:renovate-preset#v10.0.10"
+  ],
+  "enabledManagers": [
+    "renovate-config",
+    "github-actions",
+    "dockerfile",
+    "docker-compose",
+    "npm",
+    "pip-compile",
+    "custom.regex",
+    "pep621"
+  ]
 }
