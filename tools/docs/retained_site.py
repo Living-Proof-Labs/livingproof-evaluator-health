@@ -18,9 +18,7 @@ MANIFEST = Path(__file__).with_name("retained-site.sha256")
 def load_manifest():
     files = {}
     for line in MANIFEST.read_text(encoding="utf-8").splitlines():
-        match = re.fullmatch(
-            r"([0-9a-f]{64})  \./([A-Za-z0-9_.-]+(?:/[A-Za-z0-9_.-]+)*)", line
-        )
+        match = re.fullmatch(r"([0-9a-f]{64})  \./([A-Za-z0-9_.-]+(?:/[A-Za-z0-9_.-]+)*)", line)
         if not match:
             raise ValueError("Invalid backup manifest line")
         checksum, name = match.groups()
@@ -28,9 +26,7 @@ def load_manifest():
             raise ValueError(f"Unsafe or repeated backup path: {name}")
         files[name] = checksum
     archive = {
-        name[8:]: checksum
-        for name, checksum in files.items()
-        if name.startswith("reports/")
+        name[8:]: checksum for name, checksum in files.items() if name.startswith("reports/")
     }
     if len(files) != 46 or archive != expected():
         raise ValueError("Backup manifest differs from the verified 46-file site")
@@ -71,9 +67,7 @@ def fetch_live(root, files):
         for attempt in range(3):
             try:
                 with build_opener(NeverRedirect()).open(request, timeout=8) as response:
-                    payload = check_payload(
-                        name, checksum, response.read(MAX_PAYLOAD + 1)
-                    )
+                    payload = check_payload(name, checksum, response.read(MAX_PAYLOAD + 1))
                 break
             except OSError:
                 if attempt == 2:
