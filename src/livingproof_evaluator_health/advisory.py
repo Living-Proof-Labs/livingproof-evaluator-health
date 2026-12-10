@@ -18,7 +18,6 @@ from .identity import (
     EVALUATOR_ID,
     EXECUTION,
     ICON,
-    KIND,
     PUBLISHER,
     PURPOSE,
     RESULT_FORMAT,
@@ -26,7 +25,7 @@ from .identity import (
     package_version,
 )
 
-# livingproof-evaluator v1.10.0 evaluator-result.schema.json:
+# Evaluator result contract (checked against the installed schema):
 # advisory.summary maxLength, advisory.details maxLength, and advisory_text.
 SUMMARY_LIMIT = 400
 DETAILS_LIMIT = 2000
@@ -296,7 +295,6 @@ def result_document(reports, inputs, summary, details, health_sha, started, comp
         "evaluator": {
             "id": EVALUATOR_ID,
             "version": version,
-            "kind": KIND,
             "execution": EXECUTION,
             "display_name": DISPLAY_NAME,
             "publisher": PUBLISHER,

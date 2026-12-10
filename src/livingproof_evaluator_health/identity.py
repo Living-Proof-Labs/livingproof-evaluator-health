@@ -7,9 +7,8 @@ import re
 EVALUATOR_ID = "livingproof-health"
 DISPLAY_NAME = "Health"
 PUBLISHER = "Living Proof Labs"
-KIND = "advisory"
 EXECUTION = "deterministic"
-RESULT_FORMAT = "livingproof-evaluator-result/1.3.0"
+RESULT_FORMAT = "livingproof-evaluator-result/2.0.0"
 TIER = "observation"
 PACKAGE = "livingproof-evaluator-health"
 PURPOSE = (
