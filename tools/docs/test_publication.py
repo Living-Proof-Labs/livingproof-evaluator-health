@@ -11,9 +11,11 @@ import threading
 import unittest
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
+from unittest.mock import patch
 
 import yaml
 
+from legacy_health_history import PREFIX, RUN, SOURCE
 from smoke import check
 
 SHA = "a" * 40
@@ -191,7 +193,20 @@ class PublicationTest(unittest.TestCase):
                 (root / f"{page}.html").write_text(
                     '<link rel="stylesheet" href="assets/brand.css">' + text
                 )
-            handler = functools.partial(SimpleHTTPRequestHandler, directory=directory)
+
+            class ManualHandler(SimpleHTTPRequestHandler):
+                def do_GET(self):
+                    if (
+                        self.path == "/manual/reports/publication.json"
+                        and (root / "redirect").is_file()
+                    ):
+                        self.send_response(302)
+                        self.send_header("Location", "/manual/build.json")
+                        self.end_headers()
+                    else:
+                        super().do_GET()
+
+            handler = functools.partial(ManualHandler, directory=directory)
             server = ThreadingHTTPServer(("127.0.0.1", 0), handler)
             thread = threading.Thread(target=server.serve_forever, daemon=True)
             thread.start()
@@ -221,6 +236,39 @@ class PublicationTest(unittest.TestCase):
                     )
                 )
                 check(url, SHA, "1.2.3", reports=True)
+                current_publication = publication.read_bytes()
+                archived_publication = json.dumps(
+                    dict(
+                        release_commit=SOURCE,
+                        release_tag="v1.5.0",
+                        verify_run=RUN,
+                        verify_attempt=1,
+                        detail=PREFIX + "index.html",
+                    )
+                ).encode()
+                publication.write_bytes(archived_publication)
+                with (
+                    patch(
+                        "archived_reports.expected",
+                        return_value={
+                            "publication.json": hashlib.sha256(archived_publication).hexdigest()
+                        },
+                    ),
+                    patch("archived_reports.verify_tree_model"),
+                ):
+                    check(url, SHA, "1.2.3", retained_archive=True)
+                    (root / "redirect").touch()
+                    with self.assertRaisesRegex(ValueError, "redirect forbidden"):
+                        check(url, SHA, "1.2.3", retained_archive=True)
+                    (root / "redirect").unlink()
+                    with self.assertRaisesRegex(ValueError, "not both"):
+                        check(url, SHA, "1.2.3", reports=True, retained_archive=True)
+                    with self.assertRaisesRegex(ValueError, "Wrong reports release provenance"):
+                        check(url, SHA, "1.2.3", reports=True)
+                    publication.write_bytes(archived_publication + b" ")
+                    with self.assertRaisesRegex(ValueError, "Archived report checksum mismatch"):
+                        check(url, SHA, "1.2.3", retained_archive=True)
+                publication.write_bytes(current_publication)
                 detail.write_text("Scenario only")
                 with self.assertRaisesRegex(ValueError, "report content"):
                     check(url, SHA, "1.2.3", reports=True)
