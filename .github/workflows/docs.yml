@@ -412,3 +412,21 @@ jobs:
           RELEASE_COMMIT: ${{ needs.release.outputs.commit }}
           RELEASE_VERSION: ${{ needs.release.outputs.version }}
         run: python3 tools/docs/smoke.py --url "$PAGE_URL" --commit "$RELEASE_COMMIT" --version "$RELEASE_VERSION" --attempts 6 --reports
+  documentation-verification-gate:
+    name: Documentation verification gate
+    # Premerge check only; production remains outside this gate.
+    if: ${{ always() && (github.event_name == 'pull_request' || github.event_name == 'merge_group') }}
+    needs: [build]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 2
+    permissions: {}
+    env:
+      DOCS_RESULT: ${{ needs.build.result }}
+    steps:
+      - name: Require successful Documentation verification
+        run: |
+          if [[ "$DOCS_RESULT" != success ]]; then
+            printf 'Documentation verification must succeed; got %s.\n' "${DOCS_RESULT:-missing}" >&2
+            exit 1
+          fi
+          printf 'Documentation verification passed.\n'
