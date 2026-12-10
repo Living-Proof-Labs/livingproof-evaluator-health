@@ -138,7 +138,7 @@ jobs:
           path: manual-release
       - name: Stage shared docs theme
         if: inputs.mode != 'rollback'
-        uses: Living-Proof-Labs/living-proof-labs.github.io@64040a8e86a338823f626e54cee58e459a773a42 # v1.2.2
+        uses: Living-Proof-Labs/living-proof-labs.github.io@bbfcca6a52dc90ec06253f831a5a8f9e91bfba40 # v1.2.3
         with:
           destination: manual-release/artifacts/docs-brand.css
       - name: Build and verify the exact release manual

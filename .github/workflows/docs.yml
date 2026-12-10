@@ -58,7 +58,7 @@ jobs:
       - run: bash tools/tooling task -t Taskfile.runtime.yml verify
       - run: bash tools/tooling task -t Taskfile.runtime.yml docs:test
       - name: Stage shared docs theme
-        uses: Living-Proof-Labs/living-proof-labs.github.io@64040a8e86a338823f626e54cee58e459a773a42 # v1.2.2
+        uses: Living-Proof-Labs/living-proof-labs.github.io@bbfcca6a52dc90ec06253f831a5a8f9e91bfba40 # v1.2.3
         with:
           destination: artifacts/docs-brand.css
       - run: >-
@@ -282,7 +282,7 @@ jobs:
           test "$(bash tools/tooling uv run --locked --no-sync --no-python-downloads python -m livingproof_evaluator_health --version)" = "livingproof-evaluator-health $RELEASE_VERSION"
           bash tools/tooling uv run --locked --no-sync --no-python-downloads python -m livingproof_evaluator_health --help
       - name: Stage shared docs theme
-        uses: Living-Proof-Labs/living-proof-labs.github.io@64040a8e86a338823f626e54cee58e459a773a42 # v1.2.2
+        uses: Living-Proof-Labs/living-proof-labs.github.io@bbfcca6a52dc90ec06253f831a5a8f9e91bfba40 # v1.2.3
         with:
           destination: artifacts/docs-brand.css
       - run: >-
