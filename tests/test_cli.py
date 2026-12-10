@@ -8,9 +8,9 @@ from importlib.metadata import version
 import pytest
 
 
-def run_cli(tmp_path, *args):
+def run_cli(tmp_path, *args, module="livingproof_evaluator_health"):
     return subprocess.run(
-        [sys.executable, "-m", "livingproof_evaluator_health", *args],
+        [sys.executable, "-m", module, *args],
         cwd=tmp_path,
         capture_output=True,
         text=True,

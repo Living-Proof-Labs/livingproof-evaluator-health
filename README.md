@@ -21,9 +21,10 @@ uv run --locked python -m livingproof_evaluator_health \
 Declare this evaluator with one line:
 `Living-Proof-Labs/livingproof-evaluator-health@<tag>/livingproof-evaluator.json`.
 
-The advisory command reads every trial in that evidence manifest. It writes a
-`livingproof-evaluator-result/1.3.0` result and, beside it, `health.json` for
-every trial:
+The implementation descriptor uses `livingproof-evaluator-implementation/2`
+with `grading: none`. The advisory command reads every trial in the evidence
+manifest and writes a `livingproof-evaluator-result/2.0.0` result. Its advisory
+payload cites the adjacent `health.json` by SHA-256:
 
 ```sh
 uv run --locked python -m livingproof_evaluator_health \

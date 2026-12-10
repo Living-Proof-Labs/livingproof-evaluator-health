@@ -16,6 +16,7 @@ exclude = ["/vendor/*.whl"]
 [dependency-groups]
 dev = [
     "jsonschema==4.26.0",
+    "livingproof-evaluator>=4.3.5",
     "pytest==9.0.3",
     "ruff==0.14.2",
 ]

@@ -157,8 +157,10 @@ with tempfile.TemporaryDirectory(prefix="health-install-") as directory:
     # packaged criterion bytes from this installed wheel outside the checkout.
     current = ROOT / "tests/fixtures/height-criterion"
     advisory_output = root / "current/result.json"
+    implementation = json.loads((ROOT / "livingproof-evaluator.json").read_text())
+    advisory_cli = (python, "-m", implementation["entrypoint"]["module"])
     run(
-        *cli,
+        *advisory_cli,
         str(current / "manifest.json"),
         "--media",
         str(current / "mcap"),
@@ -166,13 +168,35 @@ with tempfile.TemporaryDirectory(prefix="health-install-") as directory:
         str(advisory_output),
         cwd=root,
     )
-    advisory = json.loads(advisory_output.read_text())["advisory"]
+    envelope = json.loads(advisory_output.read_text())
+    assert envelope["format"] == implementation["result"]
+    assert envelope["evaluator"]["id"] == implementation["id"]
+    assert implementation["grading"] == "none"
+    assert "kind" not in envelope["evaluator"]
+    assert envelope["descriptor"]["tier"] == "observation"
+    assert not {"verdict", "grade", "scenario", "integrity"} & envelope.keys()
+    advisory = envelope["advisory"]
+    replay_path = advisory_output.parent / advisory["details_file"]["uri"]
+    assert (
+        hashlib.sha256(replay_path.read_bytes()).hexdigest() == advisory["details_file"]["sha256"]
+    )
     assert "at or above 0.5 m" in advisory["summary"]
     assert "0.74814 m at 8.46 s" in advisory["details"]
     assert "574 matching samples; 0 unavailable from 0 to 11.46 s" in advisory["details"]
     assert "No robot health telemetry" in advisory["details"]
     current_replay = json.loads((advisory_output.parent / "health.json").read_text())
     assert current_replay["trials"][0]["simulator"]["sample_count"] == 574
+    refusal_output = root / "refused/result.json"
+    refused = subprocess.run(
+        [*advisory_cli, str(current / "manifest.json"), "--out", str(refusal_output)],
+        cwd=root,
+        capture_output=True,
+        text=True,
+        timeout=10,
+    )
+    assert implementation["exit_codes"][str(refused.returncode)] == "refused"
+    assert refused.stderr.strip() == "Health was not run: media missing."
+    assert not refusal_output.exists() and not refusal_output.with_name("health.json").exists()
     summary = {
         "installed": installed,
         "health_version": result["health_version"],
@@ -191,6 +215,9 @@ with tempfile.TemporaryDirectory(prefix="health-install-") as directory:
         "hosted_source_run": "46122371783",
         "recorded_base_height_threshold_m": 0.5,
         "hosted_stock_sample_count": 574,
+        "advisory_result_format": envelope["format"],
+        "advisory_details_sha256": advisory["details_file"]["sha256"],
+        "advisory_missing_media_refusal": refused.returncode,
         "hosted_stock_minimum_height_m": 0.74814,
         "hosted_stock_minimum_time_ns": "8460000000",
         "scope": "candidate clean install; not a released artifact",

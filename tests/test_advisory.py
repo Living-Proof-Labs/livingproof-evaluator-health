@@ -23,7 +23,7 @@ from livingproof_evaluator_health.advisory import (
 )
 from test_cli import run_cli
 from test_evaluate import DATA_END, FOOTER, HEADER, edit, envelope
-from test_implementation_descriptor import SCHEMA_DIR, descriptor, errors
+from test_implementation_descriptor import descriptor, errors, installed_schema
 
 FIXTURES = Path(__file__).parent / "fixtures"
 ORIGINAL = FIXTURES / "original-recording"
@@ -99,8 +99,9 @@ def run_advisory(tmp_path, manifest, result, media=None, extra=()):
     values = {"evidence_manifest": str(manifest), "result": str(result)}
     if media is not None:
         values["media_dir"] = str(media)
-    argv = [*expand(descriptor()["arguments"], values), *extra]
-    return run_cli(tmp_path, *argv)
+    implementation = descriptor()
+    argv = [*expand(implementation["arguments"], values), *extra]
+    return run_cli(tmp_path, *argv, module=implementation["entrypoint"]["module"])
 
 
 def schema_errors(document):
@@ -114,7 +115,7 @@ def assert_unique_trials(document):
     assert len(indexes) == len(set(indexes))
 
 
-def test_advisory_result_matches_v1_10_schema(tmp_path):
+def test_advisory_result_matches_installed_evaluator_schema(tmp_path):
     for manifest, media, _expected in HALLWAYS:
         result = tmp_path / manifest.parent.name / "result.json"
         completed = run_advisory(tmp_path, manifest, result, media)
@@ -122,14 +123,33 @@ def test_advisory_result_matches_v1_10_schema(tmp_path):
         document = parse(result)
         assert schema_errors(document) == []
         assert_unique_trials(document)
-        assert document["format"] == "livingproof-evaluator-result/1.3.0"
+        assert document["format"] == "livingproof-evaluator-result/2.0.0"
         assert document["evaluator"]["id"] == "livingproof-health"
-        assert document["evaluator"]["kind"] == "advisory"
+        assert "kind" not in document["evaluator"]
         assert document["descriptor"]["tier"] == "observation"
         health = parse(result.parent / "health.json")
         assert [trial["index"] for trial in document["advisory"]["trials"]] == [
             report["trial"]["index"] for report in health["trials"]
         ]
+
+
+def test_installed_contract_preserves_height_criterion_evidence(tmp_path):
+    fixture = FIXTURES / "height-criterion"
+    result = tmp_path / "result.json"
+    completed = run_advisory(tmp_path, fixture / "manifest.json", result, fixture / "mcap")
+    assert completed.returncode == 0, completed.stderr
+    document = parse(result)
+    assert schema_errors(document) == []
+    assert not {"grade", "verdict", "scenario", "integrity"} & document.keys()
+    advisory = document["advisory"]
+    assert "at or above 0.5 m" in advisory["summary"]
+    assert "0.74814 m at 8.46 s" in advisory["details"]
+    assert "574 matching samples; 0 unavailable" in advisory["details"]
+    assert advisory["details_file"] == {
+        "uri": "health.json",
+        "sha256": hashlib.sha256((tmp_path / "health.json").read_bytes()).hexdigest(),
+    }
+    assert schema_errors({key: val for key, val in document.items() if key != "descriptor"})
 
 
 def test_card_text_matches_the_action(tmp_path):
@@ -305,7 +325,7 @@ def test_no_media_is_refused(tmp_path, flag, reason):
 
 
 def advisory_contract():
-    schema = json.loads((SCHEMA_DIR / "evaluator-result.schema.json").read_text(encoding="utf-8"))
+    schema = installed_schema("evaluator-result.schema.json")
     props = schema["$defs"]["advisory"]["properties"]
     return (
         props["summary"]["maxLength"],
@@ -314,7 +334,7 @@ def advisory_contract():
     )
 
 
-def test_text_limits_come_from_the_vendored_schema():
+def test_text_limits_match_the_installed_schema():
     summary_limit, details_limit, pattern = advisory_contract()
     assert SUMMARY_LIMIT == summary_limit
     assert DETAILS_LIMIT == details_limit

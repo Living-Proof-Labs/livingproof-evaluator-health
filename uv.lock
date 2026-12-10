@@ -96,6 +96,15 @@ wheels = [
 ]
 
 [[package]]
+name = "livingproof-evaluator"
+version = "4.3.5"
+source = { registry = "https://pypi.org/simple" }
+sdist = { url = "https://files.pythonhosted.org/packages/79/f0/79182a9031fbfe2862cb9f2dbacc99b646ff8a1520d93cc500f86c64ea70/livingproof_evaluator-4.3.5.tar.gz", hash = "sha256:aa2e2193248a7781327490d49366620603034175fffab03c1cdf95902f37b066", size = 209940, upload-time = "2026-12-10T00:39:34.003Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/6d/a9/4b04174adb85b66e26b2c76c15ea366553ddf92f6bf1be17bcec20f2cccd/livingproof_evaluator-4.3.5-py3-none-any.whl", hash = "sha256:402b774bc0abbfb964840631790ac4b1a69e851019b4816094deff6ccea39abe", size = 94549, upload-time = "2026-12-10T00:39:32.667Z" },
+]
+
+[[package]]
 name = "livingproof-evaluator-health"
 source = { editable = "." }
 dependencies = [
@@ -106,6 +115,7 @@ dependencies = [
 [package.dev-dependencies]
 dev = [
     { name = "jsonschema" },
+    { name = "livingproof-evaluator" },
     { name = "pytest" },
     { name = "ruff" },
 ]
@@ -122,6 +132,7 @@ requires-dist = [
 [package.metadata.requires-dev]
 dev = [
     { name = "jsonschema", specifier = "==4.26.0" },
+    { name = "livingproof-evaluator", specifier = ">=4.3.5" },
     { name = "pytest", specifier = "==9.0.3" },
     { name = "ruff", specifier = "==0.14.2" },
 ]
