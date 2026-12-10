@@ -1,0 +1,177 @@
+# SPDX-License-Identifier: Apache-2.0
+name: Retained Health manual
+on:
+  pull_request:
+    paths:
+      - .github/workflows/retained-manual.yml
+      - tools/docs/retained_site.py
+      - tools/docs/retained-site.sha256
+  workflow_dispatch:
+    inputs:
+      mode:
+        type: choice
+        options: [preview, publish, rollback]
+        default: preview
+      backup_run:
+        description: Run ID with the checked backup (rollback only)
+        type: string
+        required: false
+permissions:
+  contents: read
+concurrency:
+  group: retained-health-manual
+  cancel-in-progress: false
+env:
+  RELEASE_VERSION: '2.0.6'
+  RELEASE_TAG: v2.0.6
+  RELEASE_COMMIT: 104afd982faf613ed35a8e73b4145d20e56b12b1
+  SITE_URL: https://docs.livingprooflabs.com/livingproof-evaluator-health/
+jobs:
+  stage:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      actions: read
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - name: Validate dispatch and released source
+        env:
+          GH_TOKEN: ${{ github.token }}
+          MODE: ${{ inputs.mode }}
+          BACKUP_RUN: ${{ inputs.backup_run }}
+        run: |
+          set -euo pipefail
+          test "$GITHUB_REPOSITORY" = Living-Proof-Labs/livingproof-evaluator-health
+          if [ "$GITHUB_EVENT_NAME" = workflow_dispatch ]; then
+            test "$GITHUB_REF" = refs/heads/main
+            test "$GITHUB_REF_PROTECTED" = true
+            test "$(gh api "repos/$GITHUB_REPOSITORY/branches/main" --jq .commit.sha)" = "$GITHUB_SHA"
+          fi
+          if [ "$MODE" = rollback ]; then
+            [[ "$BACKUP_RUN" =~ ^[1-9][0-9]+$ ]]
+            gh api "repos/$GITHUB_REPOSITORY/actions/runs/$BACKUP_RUN" |
+              jq -e '.event == "workflow_dispatch" and .head_branch == "main" and
+                .path == ".github/workflows/retained-manual.yml"' >/dev/null
+          else
+            test -z "$BACKUP_RUN"
+          fi
+          gh api "repos/$GITHUB_REPOSITORY/releases/tags/$RELEASE_TAG" |
+            jq -e --arg tag "$RELEASE_TAG" '.tag_name == $tag and .immutable == true and
+              .draft == false and .prerelease == false' >/dev/null
+      - name: Fetch and verify the old public site
+        if: inputs.mode != 'rollback'
+        run: python3 tools/docs/retained_site.py fetch artifacts/health-backup
+      - name: Retain the verified rollback bundle
+        if: github.event_name == 'workflow_dispatch' && inputs.mode == 'publish'
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: health-retained-backup
+          path: artifacts/health-backup/
+          retention-days: 14
+          if-no-files-found: error
+      - name: Retrieve the verified rollback bundle
+        if: inputs.mode == 'rollback'
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: health-retained-backup
+          github-token: ${{ github.token }}
+          run-id: ${{ inputs.backup_run }}
+          path: artifacts/health-backup
+      - name: Check the full rollback bundle before staging
+        if: inputs.mode == 'rollback'
+        run: |
+          python3 tools/docs/retained_site.py verify artifacts/health-backup
+          mv artifacts/health-backup artifacts/pages
+      - name: Check out the immutable manual source
+        if: inputs.mode != 'rollback'
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          ref: ${{ env.RELEASE_TAG }}
+          fetch-depth: 0
+          persist-credentials: false
+          path: manual-release
+      - name: Stage shared docs theme
+        if: inputs.mode != 'rollback'
+        uses: Living-Proof-Labs/living-proof-labs.github.io@64040a8e86a338823f626e54cee58e459a773a42 # v1.2.2
+        with:
+          destination: manual-release/artifacts/docs-brand.css
+      - name: Build and verify the exact release manual
+        if: inputs.mode != 'rollback'
+        working-directory: manual-release
+        env:
+          DOCS_KIND: release
+          MANUAL_VERSION: ${{ env.RELEASE_VERSION }}
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$RELEASE_COMMIT"
+          bash tools/tooling task -t Taskfile.runtime.yml docs:setup
+          bash tools/tooling uv sync --locked --no-python-downloads --group docs --reinstall-package livingproof-evaluator-health
+          test "$(bash tools/tooling uv run --locked --no-sync --no-python-downloads python -m livingproof_evaluator_health --version)" = "livingproof-evaluator-health $RELEASE_VERSION"
+          bash tools/tooling -e DOCS_KIND -e MANUAL_VERSION -e RELEASE_VERSION -e RELEASE_TAG \
+            -e RELEASE_COMMIT task -t Taskfile.runtime.yml docs:build
+          bash tools/tooling task -t Taskfile.runtime.yml docs:verify
+      - name: Stage the unchanged archive and verify the assembled site
+        if: inputs.mode != 'rollback'
+        run: |
+          set -euo pipefail
+          test ! -e manual-release/artifacts/site/reports
+          cp -r artifacts/health-backup/reports manual-release/artifacts/site/reports
+          mv manual-release/artifacts/site artifacts/pages
+          python3 tools/docs/archived_reports.py artifacts/pages/reports
+          python3 -m http.server 8765 --bind 127.0.0.1 --directory artifacts/pages >"$RUNNER_TEMP/health-pages.log" 2>&1 &
+          server=$!
+          trap 'kill "$server" 2>/dev/null || true' EXIT
+          python3 tools/docs/smoke.py --url http://127.0.0.1:8765/ --commit "$RELEASE_COMMIT" \
+            --version "$RELEASE_VERSION" --retained-archive --attempts 2
+      - name: Upload the verified site to Pages staging
+        if: github.event_name == 'workflow_dispatch' && (inputs.mode == 'publish' || inputs.mode == 'rollback')
+        uses: actions/upload-pages-artifact@56afc609e74202658d3ffba0e8f6dda462b719fa # v3.0.1
+        with:
+          path: artifacts/pages
+  deploy:
+    needs: stage
+    if: >-
+      github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' &&
+      github.ref_protected && (inputs.mode == 'publish' || inputs.mode == 'rollback')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Require current protected main again
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: test "$(gh api "repos/$GITHUB_REPOSITORY/branches/main" --jq .commit.sha)" = "$GITHUB_SHA"
+      - id: deployment
+        uses: actions/deploy-pages@d6db90164ac5ed86f2b6aed7e0febac5b3c0c03e # v4.0.5
+  smoke:
+    needs: deploy
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - name: Verify the newly served manual and every archived report file
+        if: inputs.mode == 'publish'
+        run: |
+          python3 tools/docs/smoke.py --url "$SITE_URL" --commit "$RELEASE_COMMIT" \
+            --version "$RELEASE_VERSION" --attempts 6 --retained-archive
+      - name: Verify the complete restored old site
+        if: inputs.mode == 'rollback'
+        run: |
+          for attempt in {1..6}; do
+            if python3 tools/docs/retained_site.py fetch "$RUNNER_TEMP/health-restored-$attempt"; then
+              exit 0
+            fi
+            sleep 10
+          done
+          exit 1
