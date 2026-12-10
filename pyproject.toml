@@ -36,6 +36,9 @@ fallback_version = "0.1.dev0"
 [tool.hatch.build.targets.wheel]
 packages = ["src/livingproof_evaluator_health"]
 
+[tool.hatch.build.targets.wheel.force-include]
+"uv.lock" = "livingproof_evaluator_health/runtime-lock.toml"
+
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 addopts = "-ra"
