@@ -456,10 +456,7 @@ def test_advisory_character_ranges(text, expected):
 
 
 def test_uniform_trial_summary_covers_all_trials():
-    reports = [
-        _status(index, "simulator recorded", "robot recorded")
-        for index in range(1, 1001)
-    ]
+    reports = [_status(index, "simulator recorded", "robot recorded") for index in range(1, 1001)]
     summary, _ = _cover(reports)
     assert summary.startswith("Trials 1–1000: ")
     assert "and " not in summary
