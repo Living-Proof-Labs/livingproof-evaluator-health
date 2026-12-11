@@ -80,8 +80,10 @@ def action_details(report):
             "No robot health telemetry. The robot stream is valid and empty; "
             "this is not a healthy verdict."
         )
-    else:
+    elif _FORBIDDEN.sub("", robot_status).strip():
         parts.append(f"Robot health assessment unavailable: {robot_status}.")
+    else:
+        parts.append("Robot health assessment unavailable.")
     if report.get("_height_details"):
         parts.append(report["_height_details"])
     return " ".join(parts)
@@ -114,7 +116,10 @@ def _details_primary(reports):
 
 
 def _short(report):
-    return f"{report['simulator']['status']}; {report['robot']['status']}"
+    robot_status = report["robot"]["status"]
+    if not _FORBIDDEN.sub("", robot_status).strip():
+        robot_status = "robot health assessment unavailable"
+    return f"{report['simulator']['status']}; {robot_status}"
 
 
 def _grouped(reports, body):
@@ -128,7 +133,12 @@ def _grouped(reports, body):
     parts = []
     for text, indexes in groups:
         noun = "Trial" if len(indexes) == 1 else "Trials"
-        listed = ", ".join(str(index) for index in indexes)
+        if len(indexes) > 2 and all(
+            index == indexes[0] + offset for offset, index in enumerate(indexes)
+        ):
+            listed = f"{indexes[0]}–{indexes[-1]}"
+        else:
+            listed = ", ".join(str(index) for index in indexes)
         parts.append(f"{noun} {listed}: {text}")
     return " ".join(parts)
 
@@ -136,9 +146,10 @@ def _grouped(reports, body):
 def _guaranteed(reports, limit):
     first = reports[0]["trial"]["index"]
     hidden = len(reports) - 1
-    text = f"Trial {first}: see health.json"
     if hidden:
-        text += _MORE.format(count=hidden)
+        text = f"Trial {first} and {hidden} more; see health.json"
+    else:
+        text = f"Trial {first}: see health.json"
     text = _plain_text(text)
     if 1 <= len(text) <= limit:
         return text

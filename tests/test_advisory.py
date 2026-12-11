@@ -19,6 +19,7 @@ from livingproof_evaluator_health.advisory import (
     _cover,
     _first_few,
     _guaranteed,
+    _plain_text,
     _summary_primary,
 )
 from test_cli import run_cli
@@ -442,6 +443,35 @@ def _status(index, simulator, robot):
     }
 
 
+@pytest.mark.parametrize(
+    ("text", "expected"),
+    [
+        pytest.param("a\ufeffb", "ab", id="strip-bom"),
+        pytest.param("a\ud800\udfffb", "ab", id="strip-surrogates"),
+        pytest.param("a\u00a0b", "a\u00a0b", id="preserve-nbsp"),
+    ],
+)
+def test_advisory_character_ranges(text, expected):
+    assert _plain_text(text) == expected
+
+
+def test_uniform_trial_summary_covers_all_trials():
+    reports = [
+        _status(index, "simulator recorded", "robot recorded")
+        for index in range(1, 1001)
+    ]
+    summary, _ = _cover(reports)
+    assert summary.startswith("Trials 1–1000: ")
+    assert "and " not in summary
+
+
+def test_empty_robot_status_reads_cleanly():
+    summary, details = _cover([_status(1, "simulator recorded", "<\ufeff>")])
+    assert "Robot health assessment unavailable." in details
+    assert "unavailable: ." not in summary
+    assert "unavailable: ." not in details
+
+
 def test_mixed_statuses_stay_in_separate_groups():
     reports = [
         _status(1, "alpha", "red"),
@@ -494,14 +524,14 @@ def test_first_few_keeps_exact_limit_and_drops_one_over():
         "Trial 1: SSSSSSSSSSSSSSSSSSSSSSSSSSSSSS; RRRRRRRRRR … and 4 more; see health.json"
     )
     assert len(kept) == 81
-    assert dropped == "Trial 1: see health.json … and 4 more; see health.json"
+    assert dropped == "Trial 1 and 4 more; see health.json"
 
 
 def test_last_resort_stays_within_tiny_limits():
     reports = [_status(1, "alpha", "red"), _status(2, "alpha", "red")]
-    assert _guaranteed(reports, 40) == "See health.json."
-    assert len(_guaranteed(reports, 40)) <= 40
-    assert _guaranteed(reports, 80) == ("Trial 1: see health.json … and 1 more; see health.json")
+    assert _guaranteed(reports, 24) == "See health.json."
+    assert len(_guaranteed(reports, 24)) <= 24
+    assert _guaranteed(reports, 80) == "Trial 1 and 1 more; see health.json"
     assert len(_guaranteed(reports, 80)) <= 80
 
 
