@@ -18,7 +18,7 @@ dev = [
     "jsonschema==4.26.0",
     "livingproof-evaluator>=4.3.5",
     "pytest==9.2.0",
-    "ruff==0.14.2",
+    "ruff==0.17.7",
 ]
 docs = ["zensical==0.0.73"]
 
