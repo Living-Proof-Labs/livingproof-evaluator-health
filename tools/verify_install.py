@@ -3,12 +3,12 @@
 
 import hashlib
 import json
-from pathlib import Path
-import subprocess
 import shutil
 import struct
+import subprocess
 import sys
 import tempfile
+from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -92,6 +92,7 @@ with tempfile.TemporaryDirectory(prefix="health-install-") as directory:
             cwd=root,
             capture_output=True,
             text=True,
+            check=False,
         )
         if valid:
             assert checked.returncode == 0, checked.stderr
@@ -193,6 +194,7 @@ with tempfile.TemporaryDirectory(prefix="health-install-") as directory:
         capture_output=True,
         text=True,
         timeout=10,
+        check=False,
     )
     assert implementation["exit_codes"][str(refused.returncode)] == "refused"
     assert refused.stderr.strip() == "Health was not run: media missing."

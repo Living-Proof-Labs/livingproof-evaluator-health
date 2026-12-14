@@ -4,17 +4,17 @@
 import copy
 import hashlib
 import json
-from pathlib import Path
 import re
 import shutil
+from pathlib import Path
 
 import pytest
 
 from livingproof_evaluator_health.__main__ import main
 from livingproof_evaluator_health.advisory import (
+    _ADVISORY_TEXT,
     DETAILS_LIMIT,
     SUMMARY_LIMIT,
-    _ADVISORY_TEXT,
     _bound,
     _cover,
     _first_few,

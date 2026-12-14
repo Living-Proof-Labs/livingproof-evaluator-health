@@ -2,11 +2,11 @@
 """User-facing subprocess evidence, including refusals before any decoding."""
 
 import hashlib
-from importlib.metadata import version
 import json
-from pathlib import Path
 import shutil
 import tomllib
+from importlib.metadata import version
+from pathlib import Path
 
 import pytest
 from mcap.writer import Writer

@@ -3,11 +3,11 @@
 
 import hashlib
 import json
-from pathlib import Path
 import shutil
+from pathlib import Path
 
-from mcap.writer import Writer
 import pytest
+from mcap.writer import Writer
 
 from test_cli import run_cli
 from test_evaluate import edit

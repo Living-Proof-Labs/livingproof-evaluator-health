@@ -9,9 +9,8 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-import yaml
-
 import release_gate
+import yaml
 
 SHA = "a" * 40
 REPO = "example/health"

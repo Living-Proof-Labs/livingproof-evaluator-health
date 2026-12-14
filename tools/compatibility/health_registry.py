@@ -3,11 +3,11 @@
 
 import argparse
 import hashlib
-from importlib.metadata import version
 import json
-from pathlib import Path
 import subprocess
 import sys
+from importlib.metadata import version
+from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 FIXTURE = ROOT / "tests/fixtures/original-recording"
@@ -41,15 +41,20 @@ def probe(fixture):
     snapshots = [reader.snapshot_to_wire(s) for s in reader.read_mcap(path, limits=reader.LIMITS)]
     assert len(snapshots) == 614
     # This old media format declares simulator data only; never relabel it as robot health.
-    result = dict(provenance="simulator", robot="not declared", counts=counts, snapshots=snapshots)
+    result = {
+        "provenance": "simulator",
+        "robot": "not declared",
+        "counts": counts,
+        "snapshots": snapshots,
+    }
     payload = json.dumps(result, sort_keys=True, separators=(",", ":"))
-    return dict(
-        health=version("livingproof-health"),
-        common=version("livingproof-common"),
-        sample_count=len(snapshots),
-        recording_sha256=MCAP_SHA,
-        replay_sha256=hashlib.sha256(payload.encode()).hexdigest(),
-    )
+    return {
+        "health": version("livingproof-health"),
+        "common": version("livingproof-common"),
+        "sample_count": len(snapshots),
+        "recording_sha256": MCAP_SHA,
+        "replay_sha256": hashlib.sha256(payload.encode()).hexdigest(),
+    }
 
 
 def main():
