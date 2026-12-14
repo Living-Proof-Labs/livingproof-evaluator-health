@@ -2,7 +2,6 @@
 """Build/test the GitHub release pair, or authenticate and stage that same pair for PyPI."""
 
 import argparse
-from email.parser import BytesParser
 import hashlib
 import json
 import os
@@ -12,6 +11,7 @@ import subprocess
 import sys
 import tarfile
 import tempfile
+from email.parser import BytesParser
 from pathlib import Path
 from zipfile import ZipFile
 

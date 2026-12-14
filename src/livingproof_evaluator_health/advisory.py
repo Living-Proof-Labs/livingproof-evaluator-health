@@ -7,10 +7,10 @@ trials array, in manifest order. Each element is the per-trial document the
 --evidence/--trial/--output command writes.
 """
 
-from datetime import UTC, datetime
 import json
-from pathlib import Path
 import re
+from datetime import UTC, datetime
+from pathlib import Path
 
 from .evaluate import ManifestContext, child, digest, evaluate, require, sha
 from .identity import (

@@ -15,6 +15,7 @@ def run_cli(tmp_path, *args, module="livingproof_evaluator_health"):
         capture_output=True,
         text=True,
         timeout=10,
+        check=False,
     )
 
 

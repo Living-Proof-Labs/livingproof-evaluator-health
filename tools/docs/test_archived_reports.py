@@ -103,14 +103,18 @@ class ArchivedReportsTest(unittest.TestCase):
         publication = json.loads(files[archive.PUBLICATION])
         publication["verify_attempt"] += 1
         files[archive.PUBLICATION] = json.dumps(publication).encode()
-        with patch.object(
-            archive, "expected", return_value={n: digest(b) for n, b in files.items()}
+        with (
+            patch.object(
+                archive, "expected", return_value={n: digest(b) for n, b in files.items()}
+            ),
+            self.assertRaisesRegex(ValueError, "Wrong archived Health report provenance"),
         ):
-            with self.assertRaisesRegex(ValueError, "Wrong archived Health report provenance"):
-                archive.verify_payloads(files.__getitem__)
+            archive.verify_payloads(files.__getitem__)
         files["index.html"] = b"0" * (archive.MAX_PAYLOAD + 1)
-        with patch.object(
-            archive, "expected", return_value={n: digest(b) for n, b in files.items()}
+        with (
+            patch.object(
+                archive, "expected", return_value={n: digest(b) for n, b in files.items()}
+            ),
+            self.assertRaisesRegex(ValueError, "payload too large: index.html"),
         ):
-            with self.assertRaisesRegex(ValueError, "payload too large: index.html"):
-                archive.verify_payloads(files.__getitem__)
+            archive.verify_payloads(files.__getitem__)
