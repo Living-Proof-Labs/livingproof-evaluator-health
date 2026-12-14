@@ -14,7 +14,6 @@ from pathlib import Path
 from unittest.mock import patch
 
 import yaml
-
 from legacy_health_history import PREFIX, RUN, SOURCE
 from smoke import check
 
@@ -83,6 +82,7 @@ class PublicationTest(unittest.TestCase):
         ):
             result = subprocess.run(
                 ["bash", "-e", "-c", guard["run"]],
+                check=False,
                 env={
                     **os.environ,
                     "CANDIDATE_RESULT": outcome,
@@ -151,6 +151,7 @@ class PublicationTest(unittest.TestCase):
                 gh.chmod(0o755)
                 result = subprocess.run(
                     ["bash", "-c", guard["run"]],
+                    check=False,
                     capture_output=True,
                     env={
                         **os.environ,
@@ -227,24 +228,24 @@ class PublicationTest(unittest.TestCase):
                 publication = root / "reports/publication.json"
                 publication.write_text(
                     json.dumps(
-                        dict(
-                            release_commit=SHA,
-                            release_tag="v1.2.3",
-                            verify_run=12,
-                            detail="g1/hallway/runs/12/index.html",
-                        )
+                        {
+                            "release_commit": SHA,
+                            "release_tag": "v1.2.3",
+                            "verify_run": 12,
+                            "detail": "g1/hallway/runs/12/index.html",
+                        }
                     )
                 )
                 check(url, SHA, "1.2.3", reports=True)
                 current_publication = publication.read_bytes()
                 archived_publication = json.dumps(
-                    dict(
-                        release_commit=SOURCE,
-                        release_tag="v1.5.0",
-                        verify_run=RUN,
-                        verify_attempt=1,
-                        detail=PREFIX + "index.html",
-                    )
+                    {
+                        "release_commit": SOURCE,
+                        "release_tag": "v1.5.0",
+                        "verify_run": RUN,
+                        "verify_attempt": 1,
+                        "detail": PREFIX + "index.html",
+                    }
                 ).encode()
                 publication.write_bytes(archived_publication)
                 with (

@@ -1,15 +1,15 @@
 # SPDX-License-Identifier: Apache-2.0
 """Recorded observations only: no health policy, scores, or hardware inference."""
 
-from functools import cached_property
 import hashlib
-from importlib.metadata import distribution, version
 import json
-from pathlib import Path
 import re
 import stat
 import tempfile
 import tomllib
+from functools import cached_property
+from importlib.metadata import distribution, version
+from pathlib import Path
 
 from livingproof_health.bounds import Limits, records
 from livingproof_health.recording import read_mcap
@@ -17,8 +17,8 @@ from livingproof_health.snapshots import snapshot_to_wire
 from mcap.records import Channel, Message, Schema, Statistics
 
 from .identity import PACKAGE
-from .structure import validate_sections
 from .observations import validate_observation
+from .structure import validate_sections
 
 HEALTH_PACKAGE = "livingproof-health"
 HEALTH_PIN = re.compile(r"livingproof-health==([0-9]+\.[0-9]+\.[0-9]+)")

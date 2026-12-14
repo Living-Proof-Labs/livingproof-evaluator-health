@@ -1,11 +1,11 @@
 # SPDX-License-Identifier: Apache-2.0
-from datetime import timedelta
 import json
-from pathlib import Path
 import sys
 import tempfile
-from types import SimpleNamespace
 import unittest
+from datetime import timedelta
+from pathlib import Path
+from types import SimpleNamespace
 from unittest.mock import patch
 
 import legacy_health_history as history
@@ -25,26 +25,30 @@ class LegacyHealthHistoryTest(unittest.TestCase):
             pass
 
         env = {"GH_TOKEN": "fixture", "GITHUB_RUN_ID": "1"}
-        with patch.dict(
-            sys.modules,
-            {
-                "reports_restore": SimpleNamespace(
-                    SiteError=SiteError, restore=lambda *a, **kw: {"id": 121}
-                )
-            },
+        with (
+            patch.dict(
+                sys.modules,
+                {
+                    "reports_restore": SimpleNamespace(
+                        SiteError=SiteError, restore=lambda *a, **kw: {"id": 121}
+                    )
+                },
+            ),
+            patch.object(history, "stage", side_effect=AssertionError("fallback used")),
         ):
-            with patch.object(history, "stage", side_effect=AssertionError("fallback used")):
-                self.assertEqual(history.prepare(env), "auto")
+            self.assertEqual(history.prepare(env), "auto")
 
         def rate_limit(*args, **kwargs):
             raise SiteError("API unavailable")
 
-        with patch.dict(
-            sys.modules,
-            {"reports_restore": SimpleNamespace(SiteError=SiteError, restore=rate_limit)},
+        with (
+            patch.dict(
+                sys.modules,
+                {"reports_restore": SimpleNamespace(SiteError=SiteError, restore=rate_limit)},
+            ),
+            self.assertRaisesRegex(SiteError, "API unavailable"),
         ):
-            with self.assertRaisesRegex(SiteError, "API unavailable"):
-                history.prepare(env)
+            history.prepare(env)
 
     def test_expired_listed_artifact_is_the_exact_legacy_fallback(self):
         class SiteError(Exception):
@@ -57,29 +61,31 @@ class LegacyHealthHistoryTest(unittest.TestCase):
         env = {"GH_TOKEN": "fixture", "GITHUB_RUN_ID": "42"}
         for identifier, allowed in (("15294557604", True), ("99999999999", False)):
 
-            def restore(*args, **kwargs):
+            def restore(*args, identifier=identifier, **kwargs):
                 raise SiteError(expires.replace("15294557604", identifier))
 
-            with patch.dict(
-                sys.modules,
-                {"reports_restore": SimpleNamespace(SiteError=SiteError, restore=restore)},
+            with (
+                patch.dict(
+                    sys.modules,
+                    {"reports_restore": SimpleNamespace(SiteError=SiteError, restore=restore)},
+                ),
+                tempfile.TemporaryDirectory() as tmp,
             ):
-                with tempfile.TemporaryDirectory() as tmp:
-                    target = Path(tmp) / "new" / "reports"
-                    with (
-                        patch.object(history, "REPORTS", target),
-                        patch.object(history, "require_current_run") as bind,
-                        patch.object(history, "stage") as stage,
-                    ):
-                        if allowed:
-                            self.assertEqual(history.prepare(env), "false")
-                            bind.assert_called_once_with(env)
-                            stage.assert_called_once()
-                        else:
-                            with self.assertRaises(SiteError):
-                                history.prepare(env)
-                            bind.assert_not_called()
-                            stage.assert_not_called()
+                target = Path(tmp) / "new" / "reports"
+                with (
+                    patch.object(history, "REPORTS", target),
+                    patch.object(history, "require_current_run") as bind,
+                    patch.object(history, "stage") as stage,
+                ):
+                    if allowed:
+                        self.assertEqual(history.prepare(env), "false")
+                        bind.assert_called_once_with(env)
+                        stage.assert_called_once()
+                    else:
+                        with self.assertRaises(SiteError):
+                            history.prepare(env)
+                        bind.assert_not_called()
+                        stage.assert_not_called()
 
     def test_missing_live_markers_never_mean_no_history_for_an_existing_deployment(self):
         class SiteError(Exception):
@@ -87,16 +93,18 @@ class LegacyHealthHistoryTest(unittest.TestCase):
 
         helpers = SimpleNamespace(SiteError=SiteError, restore=lambda *a, **kw: None)
         env = {"GH_TOKEN": "fixture", "GITHUB_RUN_ID": "42"}
-        with patch.dict(sys.modules, {"reports_restore": helpers}):
-            with patch.object(history, "stage") as stage:
-                with patch.object(
-                    history, "current_deployment", return_value=history.EXPECTED_DEPLOY
-                ):
-                    with self.assertRaisesRegex(ValueError, "previously deployed"):
-                        history.prepare(env)
-                with patch.object(history, "current_deployment", return_value=None):
-                    self.assertEqual(history.prepare(env), "auto")
-                stage.assert_not_called()
+        with (
+            patch.dict(sys.modules, {"reports_restore": helpers}),
+            patch.object(history, "stage") as stage,
+        ):
+            with (
+                patch.object(history, "current_deployment", return_value=history.EXPECTED_DEPLOY),
+                self.assertRaisesRegex(ValueError, "previously deployed"),
+            ):
+                history.prepare(env)
+            with patch.object(history, "current_deployment", return_value=None):
+                self.assertEqual(history.prepare(env), "auto")
+            stage.assert_not_called()
 
     def test_expired_recovery_writes_nothing_even_if_old_source_is_available(self):
         with tempfile.TemporaryDirectory() as tmp:

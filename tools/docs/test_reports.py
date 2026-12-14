@@ -5,11 +5,11 @@ import copy
 import hashlib
 import io
 import json
-from pathlib import Path
 import tempfile
 import unittest
-from unittest.mock import patch
 import zipfile
+from pathlib import Path
+from unittest.mock import patch
 
 import reports
 
@@ -19,22 +19,26 @@ class ReportsTests(unittest.TestCase):
         self.temp = tempfile.TemporaryDirectory()
         self.addCleanup(self.temp.cleanup)
         self.root = Path(self.temp.name)
-        self.run = dict(
-            id=12,
-            head_sha="a" * 40,
-            run_started_at="2026-11-28T12:00:00Z",
-            updated_at="2026-11-28T12:10:00Z",
-        )
-        self.artifact = dict(
-            id=34,
-            name="health-consumer-report",
-            expired=False,
-            digest="sha256:" + "b" * 64,
-            created_at="2026-11-28T12:05:00Z",
-            workflow_run=dict(
-                id=12, head_sha="a" * 40, head_branch="main", repository_id=1, head_repository_id=1
-            ),
-        )
+        self.run = {
+            "id": 12,
+            "head_sha": "a" * 40,
+            "run_started_at": "2026-11-28T12:00:00Z",
+            "updated_at": "2026-11-28T12:10:00Z",
+        }
+        self.artifact = {
+            "id": 34,
+            "name": "health-consumer-report",
+            "expired": False,
+            "digest": "sha256:" + "b" * 64,
+            "created_at": "2026-11-28T12:05:00Z",
+            "workflow_run": {
+                "id": 12,
+                "head_sha": "a" * 40,
+                "head_branch": "main",
+                "repository_id": 1,
+                "head_repository_id": 1,
+            },
+        }
 
     def test_exact_artifact(self):
         self.assertEqual(
@@ -70,7 +74,7 @@ class ReportsTests(unittest.TestCase):
         with zipfile.ZipFile(buffer, "w") as archive:
             archive.writestr(filename, "original")
         data = buffer.getvalue()
-        return data, dict(digest="sha256:" + hashlib.sha256(data).hexdigest())
+        return data, {"digest": "sha256:" + hashlib.sha256(data).hexdigest()}
 
     def test_digest_before_extract(self):
         data, artifact = self.archive("report.json")
@@ -101,7 +105,7 @@ class ReportsTests(unittest.TestCase):
         manual.mkdir()
         site.mkdir()
         identity = self.root / "identity.json"
-        identity.write_text(json.dumps(dict(verify_run=12)))
+        identity.write_text(json.dumps({"verify_run": 12}))
         (manual / "index.html").write_text("missing link")
         with self.assertRaisesRegex(ValueError, "link"):
             reports.attach(manual, site, identity)

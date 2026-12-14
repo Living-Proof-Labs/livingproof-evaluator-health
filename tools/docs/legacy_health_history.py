@@ -2,19 +2,18 @@
 """Recover the one explicitly pinned Health report baseline into unpublished staging."""
 
 import argparse
-from datetime import datetime, timezone
-from hashlib import sha256
-from html.parser import HTMLParser
 import json
 import os
-from pathlib import Path, PurePosixPath
 import re
-from tempfile import TemporaryDirectory
-from time import sleep
 import urllib.error
 import urllib.parse
 import urllib.request
-
+from datetime import UTC, datetime
+from hashlib import sha256
+from html.parser import HTMLParser
+from pathlib import Path, PurePosixPath
+from tempfile import TemporaryDirectory
+from time import sleep
 
 REPO = "Living-Proof-Labs/livingproof-evaluator-health"
 BASE = "https://docs.livingprooflabs.com/livingproof-evaluator-health/"
@@ -26,7 +25,7 @@ DOCS_RUN = 46223378880
 BUILD = "b41cbffb582587bff864b3625f7f97c097fe41219cca8c5468f5476f54aad1e5"
 RECEIPT = "909275884c5812e272367ab6f96cd5317f355a30efa85636872537f7c0b2ef2e"
 RECEIPT_PATH = Path(__file__).with_name("legacy_health_history.json")
-CUTOFF = datetime(2026, 12, 6, 4, 6, 47, tzinfo=timezone.utc)
+CUTOFF = datetime(2026, 12, 6, 4, 6, 47, tzinfo=UTC)
 EXPECTED_DEPLOY = (1470971898, DOCS_RUN, 1, SOURCE, LIVE_DEPLOYMENT, LIVE_SUCCESS)
 REPORTS = Path("artifacts/reports-site/reports")
 PRODUCER = Path("artifacts/published-consumer/publication.json")
@@ -198,7 +197,7 @@ def unoccupied(destination):
 
 def require_before_cutoff(now=None):
     require(
-        (now or datetime.now(timezone.utc)) < CUTOFF,
+        (now or datetime.now(UTC)) < CUTOFF,
         "legacy recovery reached the original seven-day media cutoff; leave live history unchanged",
     )
 
@@ -302,13 +301,13 @@ def prepare(env):
     from reports_restore import SiteError, restore
 
     token = env["GH_TOKEN"]
-    action_options = dict(
-        repository=REPO,
-        token=token,
-        site_url=BASE,
-        current_run=int(env["GITHUB_RUN_ID"]),
-        dry_run=True,
-    )
+    action_options = {
+        "repository": REPO,
+        "token": token,
+        "site_url": BASE,
+        "current_run": int(env["GITHUB_RUN_ID"]),
+        "dry_run": True,
+    }
     with TemporaryDirectory() as tmp:
         try:
             native = restore(Path(tmp), **action_options)

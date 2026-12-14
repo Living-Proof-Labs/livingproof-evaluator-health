@@ -2,9 +2,9 @@
 """Offline, exact-source criterion resolution. Never infer a rule from its name."""
 
 import hashlib
-from importlib.resources import files
 import json
 import math
+from importlib.resources import files
 
 from livingproof_health.assessment import assess_base_height
 from livingproof_health.snapshots import Replay, snapshot_from_wire
@@ -174,8 +174,10 @@ def text_for(manifest_path, report, context=None):
     except (KeyError, TypeError, ValueError, OSError):
         return (
             "Recorded base-height check unevaluated: criterion provenance unavailable.",
-            "Recorded base-height check unevaluated: the exact scenario/configuration source "
-            "could not be verified offline. This does not establish an absent criterion.",
+            (
+                "Recorded base-height check unevaluated: the exact scenario/configuration source "
+                "could not be verified offline. This does not establish an absent criterion."
+            ),
         )
     if minimum is None:
         return (

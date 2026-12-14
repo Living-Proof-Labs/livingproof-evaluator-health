@@ -2,21 +2,21 @@
 """Stage exact released-main consumer bytes; attach the released Action's site output."""
 
 import argparse
-from datetime import datetime
 import hashlib
 import io
 import json
 import os
-from pathlib import Path
 import shutil
 import subprocess
 import sys
 import zipfile
+from datetime import datetime
+from pathlib import Path
 
 import release_gate
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from assert_consumer import verify as verify_consumer  # noqa: E402
+from assert_consumer import verify as verify_consumer
 
 REPOSITORY = "Living-Proof-Labs/livingproof-evaluator-health"
 REPORT_URL = "https://docs.livingprooflabs.com/livingproof-evaluator-health/reports/"
@@ -47,7 +47,7 @@ def select_artifact(artifacts, name, run, repository_id):
     # Artifact metadata has no attempt field. Its creation must fall within the
     # authenticated completed attempt; do not reuse an earlier attempt's artifact.
     def time(value):
-        return datetime.fromisoformat(value.replace("Z", "+00:00"))
+        return datetime.fromisoformat(value)
 
     require(
         time(run["run_started_at"]) <= time(artifact["created_at"]) <= time(run["updated_at"]),

@@ -3,8 +3,8 @@
 
 import json
 import os
-from pathlib import Path
 import subprocess
+from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -25,6 +25,7 @@ def test_documented_released_source_install_and_replay(tmp_path):
     # URL, venv, installation and CLI commands come unchanged from the manual.
     result = subprocess.run(
         ["bash", "-eu", "-c", script],
+        check=False,
         cwd=tmp_path,
         env=env,
         capture_output=True,
@@ -56,6 +57,7 @@ def test_documented_released_source_install_and_replay(tmp_path):
             "--output",
             "repeat.json",
         ],
+        check=False,
         cwd=tmp_path,
         capture_output=True,
         text=True,

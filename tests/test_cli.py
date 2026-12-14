@@ -11,6 +11,7 @@ import pytest
 def run_cli(tmp_path, *args, module="livingproof_evaluator_health"):
     return subprocess.run(
         [sys.executable, "-m", module, *args],
+        check=False,
         cwd=tmp_path,
         capture_output=True,
         text=True,

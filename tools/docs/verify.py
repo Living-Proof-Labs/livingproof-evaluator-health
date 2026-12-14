@@ -5,7 +5,6 @@
 import hashlib
 import json
 import subprocess
-
 from html.parser import HTMLParser
 from pathlib import Path
 from urllib.parse import unquote, urlsplit

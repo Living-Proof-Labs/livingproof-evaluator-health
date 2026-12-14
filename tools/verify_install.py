@@ -3,12 +3,12 @@
 
 import hashlib
 import json
-from pathlib import Path
-import subprocess
 import shutil
 import struct
+import subprocess
 import sys
 import tempfile
+from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -40,6 +40,7 @@ with tempfile.TemporaryDirectory(prefix="health-install-") as directory:
             "1",
             "--output",
             name,
+            check=False,
             cwd=root,
         )
     data = (root / "health.json").read_bytes()
@@ -89,6 +90,7 @@ with tempfile.TemporaryDirectory(prefix="health-install-") as directory:
                 "--output",
                 str(target),
             ],
+            check=False,
             cwd=root,
             capture_output=True,
             text=True,
@@ -111,6 +113,7 @@ with tempfile.TemporaryDirectory(prefix="health-install-") as directory:
             "1",
             "--output",
             name,
+            check=False,
             cwd=root,
         )
     hallway_data = (root / "hallway.json").read_bytes()
@@ -148,6 +151,7 @@ with tempfile.TemporaryDirectory(prefix="health-install-") as directory:
         "1",
         "--output",
         "unvisited-health.json",
+        check=False,
         cwd=root,
     )
     unvisited_result = json.loads((root / "unvisited-health.json").read_text())
@@ -166,6 +170,7 @@ with tempfile.TemporaryDirectory(prefix="health-install-") as directory:
         str(current / "mcap"),
         "--out",
         str(advisory_output),
+        check=False,
         cwd=root,
     )
     envelope = json.loads(advisory_output.read_text())
@@ -189,6 +194,7 @@ with tempfile.TemporaryDirectory(prefix="health-install-") as directory:
     refusal_output = root / "refused/result.json"
     refused = subprocess.run(
         [*advisory_cli, str(current / "manifest.json"), "--out", str(refusal_output)],
+        check=False,
         cwd=root,
         capture_output=True,
         text=True,
