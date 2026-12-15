@@ -33,6 +33,9 @@ jobs:
       CANDIDATE_PACKAGE_VERSION: ${{ needs.candidate.outputs.pep440-version }}
       CANDIDATE_COMMIT: ${{ needs.candidate.outputs.commit }}
       PR_NUMBER: ${{ github.event.pull_request.number }}
+      GITHUB_RUN_NUMBER: ${{ github.run_number }}
+      GITHUB_RUN_ATTEMPT: ${{ github.run_attempt }}
+      GITHUB_RUN_ID: ${{ github.run_id }}
     # PRs produce review artifacts only. Pages artifacts are limited to main.
     runs-on: ubuntu-24.04
     timeout-minutes: 10
