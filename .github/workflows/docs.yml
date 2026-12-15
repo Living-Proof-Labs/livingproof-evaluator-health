@@ -22,7 +22,7 @@ jobs:
     if: github.event_name == 'pull_request' && github.base_ref == 'main'
     permissions:
       contents: read
-    uses: Living-Proof-Labs/release-action/.github/workflows/semantic-release-candidate.yml@d6e1814f8f0a1075d98a4712da02c146fa7e2d40 # v1.5.9
+    uses: Living-Proof-Labs/release-action/.github/workflows/semantic-release-candidate.yml@dee1f78c4ef84079a13b8d10905a09272583dde4 # v1.5.11
   build:
     name: Documentation verification
     needs: candidate
@@ -61,7 +61,7 @@ jobs:
       - run: bash tools/tooling task -t Taskfile.runtime.yml verify
       - run: bash tools/tooling task -t Taskfile.runtime.yml docs:test
       - name: Stage shared docs theme
-        uses: Living-Proof-Labs/living-proof-labs.github.io@e23ae9d6ae9241a333a8a8a06f84fc4997f7692e # v2.2.4
+        uses: Living-Proof-Labs/living-proof-labs.github.io@d7ea67446575784daeb86b23b55ffa4eaceccca8 # v2.2.5
         with:
           destination: artifacts/docs-brand.css
       - run: >-
@@ -102,7 +102,7 @@ jobs:
     if: ${{ !cancelled() && needs.release-ready.result == 'success' && github.event_name == 'workflow_run' && github.ref == 'refs/heads/main' && github.ref_protected }}
     permissions:
       contents: write
-    uses: Living-Proof-Labs/release-action/.github/workflows/semantic-release.yml@d6e1814f8f0a1075d98a4712da02c146fa7e2d40 # v1.5.9
+    uses: Living-Proof-Labs/release-action/.github/workflows/semantic-release.yml@dee1f78c4ef84079a13b8d10905a09272583dde4 # v1.5.11
     with:
       draft-release: true
   package:
@@ -285,7 +285,7 @@ jobs:
           test "$(bash tools/tooling uv run --locked --no-sync --no-python-downloads python -m livingproof_evaluator_health --version)" = "livingproof-evaluator-health $RELEASE_VERSION"
           bash tools/tooling uv run --locked --no-sync --no-python-downloads python -m livingproof_evaluator_health --help
       - name: Stage shared docs theme
-        uses: Living-Proof-Labs/living-proof-labs.github.io@e23ae9d6ae9241a333a8a8a06f84fc4997f7692e # v2.2.4
+        uses: Living-Proof-Labs/living-proof-labs.github.io@d7ea67446575784daeb86b23b55ffa4eaceccca8 # v2.2.5
         with:
           destination: artifacts/docs-brand.css
       - run: >-
