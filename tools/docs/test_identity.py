@@ -17,7 +17,7 @@ class IdentityTest(unittest.TestCase):
         versions = set()
         for run_id, run, attempt in [(10, 1, 1), (10, 1, 2), (11, 2, 1)]:
             # Examples of the pinned shared workflow's outputs, not a version selector.
-            package = f"1.2.3.dev{run}{run_id:020d}{attempt:020d}"
+            package = f"1.2.3.dev{run}+gha.{run_id}.{attempt}"
             env = {
                 "DOCS_KIND": "candidate",
                 "MANUAL_VERSION": f"1.2.3-pr.4.{run}.{attempt}",
@@ -28,7 +28,16 @@ class IdentityTest(unittest.TestCase):
                 "CANDIDATE_PACKAGE_VERSION": package,
                 "CANDIDATE_COMMIT": SHA,
             }
-            versions.add(validate(SHA, False, "0.1.dev1", env)["version"])
+            result = validate(SHA, False, "0.1.dev1", env)
+            versions.add(result["version"])
+            self.assertEqual(result["candidate_package_version"], package)
+            for wrong in (
+                f"1.2.3.dev{run}+gha.{run_id + 1}.{attempt}",
+                f"1.2.3.dev{run}+gha.{run_id}.{attempt + 1}",
+                f"1.2.3.dev{run}{run_id:020d}{attempt:020d}",
+            ):
+                with self.assertRaisesRegex(ValueError, "must include shared run ID and attempt"):
+                    validate(SHA, False, package, {**env, "CANDIDATE_PACKAGE_VERSION": wrong})
             with self.assertRaises(ValueError):
                 validate(SHA, False, package, {**env, "GITHUB_RUN_ATTEMPT": "9"})
             with self.assertRaises(ValueError):
