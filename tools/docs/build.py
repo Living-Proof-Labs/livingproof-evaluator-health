@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 """Stage authored docs and executable references using the evaluator sibling pattern."""
 
+import hashlib
 import json
 import os
 import shutil
@@ -47,6 +48,7 @@ identity.update(
         "source_dirty": dirty,
         "package_version": package,
         "docs_status": "publication tracked by workflow",
+        "brand": {"sha256": hashlib.sha256(brand).hexdigest()},
     }
 )
 print(f"Manual: {identity['kind']} {identity['version']}; package {package}; source {sha}")

@@ -202,3 +202,45 @@ def test_metadata_checker_uses_the_image_and_refuses_oidc(tmp_path, oidc_name, o
             "node",
             ".release-checker/.github/actions/check-pypi-metadata/check.mjs",
         ]
+
+
+@pytest.mark.parametrize("mutation", ["wrong SHA", "dirty tree", "release tag", None])
+def test_build_candidate_requires_a_clean_exact_checkout(tmp_path, monkeypatch, mutation):
+    checks = {
+        ("git", "rev-parse", "HEAD"): ("b" * 40 if mutation == "wrong SHA" else SHA),
+        ("git", "status", "--porcelain"): (" M pyproject.toml" if mutation == "dirty tree" else ""),
+    }
+    monkeypatch.setattr(release, "run", lambda *args: checks[args])
+    calls = []
+
+    def build(directory, tag, *, candidate):
+        calls.append((directory, tag, candidate))
+
+    monkeypatch.setattr(release, "build_and_smoke", build)
+    if mutation:
+        with pytest.raises(ValueError):
+            release.candidate(
+                TAG if mutation == "release tag" else release.CANDIDATE_TAG, SHA, tmp_path
+            )
+        assert calls == []
+    else:
+        release.candidate(release.CANDIDATE_TAG, SHA, tmp_path)
+        assert calls == [(tmp_path, release.CANDIDATE_TAG, True)]
+        assert not (tmp_path / "SHA256SUMS").exists()
+
+
+@pytest.mark.parametrize("operation", ["package", "stage", "verify-staged"])
+def test_candidate_version_is_not_eligible_for_release(tmp_path, monkeypatch, operation):
+    def forbidden(*_args):
+        pytest.fail("release operation proceeded past sentinel rejection")
+
+    monkeypatch.setattr(release, "run", forbidden)
+    monkeypatch.setattr(release, "api", forbidden)
+    monkeypatch.setenv("GITHUB_REPOSITORY_ID", "14")
+    with pytest.raises(ValueError, match="expected a stable release tag"):
+        if operation == "package":
+            release.package(release.CANDIDATE_TAG, tmp_path)
+        elif operation == "stage":
+            release.stage(release.CANDIDATE_TAG, SHA, "20", "1", tmp_path)
+        else:
+            release.verify_staged(release.CANDIDATE_TAG, tmp_path, "")

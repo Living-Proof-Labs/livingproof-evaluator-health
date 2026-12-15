@@ -22,7 +22,7 @@ jobs:
     if: github.event_name == 'pull_request' && github.base_ref == 'main'
     permissions:
       contents: read
-    uses: Living-Proof-Labs/release-action/.github/workflows/semantic-release-candidate.yml@d344c3ab5fd51db5529dde3e2f69bbc07a660320 # v1.5.0
+    uses: Living-Proof-Labs/release-action/.github/workflows/semantic-release-candidate.yml@d6e1814f8f0a1075d98a4712da02c146fa7e2d40 # v1.5.9
   build:
     name: Documentation verification
     needs: candidate
@@ -33,6 +33,9 @@ jobs:
       CANDIDATE_PACKAGE_VERSION: ${{ needs.candidate.outputs.pep440-version }}
       CANDIDATE_COMMIT: ${{ needs.candidate.outputs.commit }}
       PR_NUMBER: ${{ github.event.pull_request.number }}
+      GITHUB_RUN_NUMBER: ${{ github.run_number }}
+      GITHUB_RUN_ATTEMPT: ${{ github.run_attempt }}
+      GITHUB_RUN_ID: ${{ github.run_id }}
     # PRs produce review artifacts only. Pages artifacts are limited to main.
     runs-on: ubuntu-24.04
     timeout-minutes: 10
@@ -58,7 +61,7 @@ jobs:
       - run: bash tools/tooling task -t Taskfile.runtime.yml verify
       - run: bash tools/tooling task -t Taskfile.runtime.yml docs:test
       - name: Stage shared docs theme
-        uses: Living-Proof-Labs/living-proof-labs.github.io@64040a8e86a338823f626e54cee58e459a773a42 # v1.2.2
+        uses: Living-Proof-Labs/living-proof-labs.github.io@e23ae9d6ae9241a333a8a8a06f84fc4997f7692e # v2.2.4
         with:
           destination: artifacts/docs-brand.css
       - run: >-
@@ -99,7 +102,7 @@ jobs:
     if: ${{ !cancelled() && needs.release-ready.result == 'success' && github.event_name == 'workflow_run' && github.ref == 'refs/heads/main' && github.ref_protected }}
     permissions:
       contents: write
-    uses: Living-Proof-Labs/release-action/.github/workflows/semantic-release.yml@d344c3ab5fd51db5529dde3e2f69bbc07a660320 # v1.5.0
+    uses: Living-Proof-Labs/release-action/.github/workflows/semantic-release.yml@d6e1814f8f0a1075d98a4712da02c146fa7e2d40 # v1.5.9
     with:
       draft-release: true
   package:
@@ -170,7 +173,7 @@ jobs:
         working-directory: dist
         run: sha256sum --check --strict SHA256SUMS
       - name: Publish the immutable release and verify anonymous downloads
-        uses: Living-Proof-Labs/collaboration-guidelines/.github/actions/publish-draft-release@0bfdc72ea4b7968bbf975832787d29327b4520c7 # v10.0.10
+        uses: Living-Proof-Labs/collaboration-guidelines/.github/actions/publish-draft-release@05fb23367a3b471919959224c8049d0db73a7d9a # v10.0.25
         with:
           tag: ${{ needs.release.outputs.git-tag }}
           asset-policy: strict
@@ -203,7 +206,7 @@ jobs:
       group: queue-pypi-${{ needs.release.outputs.git-tag }}
       cancel-in-progress: false
     steps:
-      - uses: Living-Proof-Labs/pypi-action/.github/actions/dispatch-pypi@308f1e5f4990069a4646dcc663a07b7f84f59241 # v1.3.0
+      - uses: Living-Proof-Labs/pypi-action/.github/actions/dispatch-pypi@5aa1bb9fed6832865728f2cb8bdd2824d6df99c9 # v1.3.1
         with:
           tag: ${{ needs.release.outputs.git-tag }}
           source-sha: ${{ needs.release.outputs.commit }}
@@ -282,7 +285,7 @@ jobs:
           test "$(bash tools/tooling uv run --locked --no-sync --no-python-downloads python -m livingproof_evaluator_health --version)" = "livingproof-evaluator-health $RELEASE_VERSION"
           bash tools/tooling uv run --locked --no-sync --no-python-downloads python -m livingproof_evaluator_health --help
       - name: Stage shared docs theme
-        uses: Living-Proof-Labs/living-proof-labs.github.io@64040a8e86a338823f626e54cee58e459a773a42 # v1.2.2
+        uses: Living-Proof-Labs/living-proof-labs.github.io@e23ae9d6ae9241a333a8a8a06f84fc4997f7692e # v2.2.4
         with:
           destination: artifacts/docs-brand.css
       - run: >-
@@ -412,3 +415,21 @@ jobs:
           RELEASE_COMMIT: ${{ needs.release.outputs.commit }}
           RELEASE_VERSION: ${{ needs.release.outputs.version }}
         run: python3 tools/docs/smoke.py --url "$PAGE_URL" --commit "$RELEASE_COMMIT" --version "$RELEASE_VERSION" --attempts 6 --reports
+  documentation-verification-gate:
+    name: Documentation verification gate
+    # Premerge check only; production remains outside this gate.
+    if: ${{ always() && (github.event_name == 'pull_request' || github.event_name == 'merge_group') }}
+    needs: [build]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 2
+    permissions: {}
+    env:
+      DOCS_RESULT: ${{ needs.build.result }}
+    steps:
+      - name: Require successful Documentation verification
+        run: |
+          if [[ "$DOCS_RESULT" != success ]]; then
+            printf 'Documentation verification must succeed; got %s.\n' "${DOCS_RESULT:-missing}" >&2
+            exit 1
+          fi
+          printf 'Documentation verification passed.\n'

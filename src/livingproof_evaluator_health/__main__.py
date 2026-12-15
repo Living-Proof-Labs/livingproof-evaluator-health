@@ -2,10 +2,10 @@
 """Evaluate recorded trials or show the installed version."""
 
 import argparse
-from importlib.metadata import version
 import json
-from pathlib import Path
 import sys
+from importlib.metadata import version
+from pathlib import Path
 
 from mcap.exceptions import McapError
 

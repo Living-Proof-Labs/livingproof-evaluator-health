@@ -2,13 +2,12 @@
 """Check the published descriptor against installed Evaluator schemas, offline."""
 
 import json
-from pathlib import Path
 import re
+from pathlib import Path
 
 from jsonschema import Draft202012Validator
-from referencing import Registry, Resource
-
 from livingproof_evaluator_schema import SCHEMA_ROOT
+from referencing import Registry, Resource
 
 ROOT = Path(__file__).resolve().parents[1]
 DESCRIPTOR = ROOT / "livingproof-evaluator.json"

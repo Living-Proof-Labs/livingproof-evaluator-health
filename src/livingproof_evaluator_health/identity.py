@@ -1,8 +1,8 @@
 # SPDX-License-Identifier: Apache-2.0
 """Names written on the advisory result. The implementation descriptor repeats them."""
 
-from importlib.metadata import PackageNotFoundError, version
 import re
+from importlib.metadata import PackageNotFoundError, version
 
 EVALUATOR_ID = "livingproof-health"
 DISPLAY_NAME = "Health"

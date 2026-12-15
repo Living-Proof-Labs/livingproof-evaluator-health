@@ -2,9 +2,9 @@
 """Check generated HTML links, fragments and required shared branding offline."""
 # Adapted from livingproof-evaluator-scenario at 023bd6bb4a0a2cd7a4329ed06fe67219ff86006e.
 
+import hashlib
 import json
 import subprocess
-
 from html.parser import HTMLParser
 from pathlib import Path
 from urllib.parse import unquote, urlsplit
@@ -53,6 +53,10 @@ assert (
     identity["source_commit"]
     == subprocess.check_output(["git", "rev-parse", "HEAD"], text=True).strip()
 ), "Stale source identity"
+assert (
+    identity.get("brand", {}).get("sha256")
+    == hashlib.sha256((root / "assets" / "brand.css").read_bytes()).hexdigest()
+), "Missing or incorrect rendered brand checksum"
 assert "--version" in (root / "reference.html").read_text(), "Missing CLI reference"
 assert "docs:build" in (root / "reference.html").read_text(), "Missing Task reference"
 

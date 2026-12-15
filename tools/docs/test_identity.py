@@ -17,18 +17,27 @@ class IdentityTest(unittest.TestCase):
         versions = set()
         for run_id, run, attempt in [(10, 1, 1), (10, 1, 2), (11, 2, 1)]:
             # Examples of the pinned shared workflow's outputs, not a version selector.
-            package = f"1.2.3.dev{run}{run_id:020d}{attempt:020d}"
-            env = dict(
-                DOCS_KIND="candidate",
-                MANUAL_VERSION=f"1.2.3-pr.4.{run}.{attempt}",
-                PR_NUMBER="4",
-                GITHUB_RUN_NUMBER=str(run),
-                GITHUB_RUN_ID=str(run_id),
-                GITHUB_RUN_ATTEMPT=str(attempt),
-                CANDIDATE_PACKAGE_VERSION=package,
-                CANDIDATE_COMMIT=SHA,
-            )
-            versions.add(validate(SHA, False, "0.1.dev1", env)["version"])
+            package = f"1.2.3.dev{run}+gha.{run_id}.{attempt}"
+            env = {
+                "DOCS_KIND": "candidate",
+                "MANUAL_VERSION": f"1.2.3-pr.4.{run}.{attempt}",
+                "PR_NUMBER": "4",
+                "GITHUB_RUN_NUMBER": str(run),
+                "GITHUB_RUN_ID": str(run_id),
+                "GITHUB_RUN_ATTEMPT": str(attempt),
+                "CANDIDATE_PACKAGE_VERSION": package,
+                "CANDIDATE_COMMIT": SHA,
+            }
+            result = validate(SHA, False, "0.1.dev1", env)
+            versions.add(result["version"])
+            self.assertEqual(result["candidate_package_version"], package)
+            for wrong in (
+                f"1.2.3.dev{run}+gha.{run_id + 1}.{attempt}",
+                f"1.2.3.dev{run}+gha.{run_id}.{attempt + 1}",
+                f"1.2.3.dev{run}{run_id:020d}{attempt:020d}",
+            ):
+                with self.assertRaisesRegex(ValueError, "must include shared run ID and attempt"):
+                    validate(SHA, False, package, {**env, "CANDIDATE_PACKAGE_VERSION": wrong})
             with self.assertRaises(ValueError):
                 validate(SHA, False, package, {**env, "GITHUB_RUN_ATTEMPT": "9"})
             with self.assertRaises(ValueError):
@@ -36,13 +45,13 @@ class IdentityTest(unittest.TestCase):
         self.assertEqual(len(versions), 3)
 
     def test_released_identity(self):
-        env = dict(
-            DOCS_KIND="release",
-            MANUAL_VERSION="1.2.3",
-            RELEASE_VERSION="1.2.3",
-            RELEASE_TAG="v1.2.3",
-            RELEASE_COMMIT=SHA,
-        )
+        env = {
+            "DOCS_KIND": "release",
+            "MANUAL_VERSION": "1.2.3",
+            "RELEASE_VERSION": "1.2.3",
+            "RELEASE_TAG": "v1.2.3",
+            "RELEASE_COMMIT": SHA,
+        }
         self.assertEqual(validate(SHA, False, "1.2.3", env, SHA)["release_tag"], "v1.2.3")
         for version, dirty, target in [
             ("1.2.3.dev1", False, SHA),
@@ -59,7 +68,7 @@ class IdentityTest(unittest.TestCase):
         # Isolated fixture only: no tag is added to this checkout or any remote.
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
-            for file in ("pyproject.toml", "README.md", "LICENSE"):
+            for file in ("pyproject.toml", "README.md", "LICENSE", "uv.lock"):
                 shutil.copy(file, root / file)
             shutil.copytree("src", root / "src", ignore=shutil.ignore_patterns("__pycache__"))
 

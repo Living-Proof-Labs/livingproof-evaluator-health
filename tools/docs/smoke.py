@@ -8,7 +8,10 @@ import re
 import time
 from html.parser import HTMLParser
 from urllib.parse import urljoin, urlsplit
-from urllib.request import urlopen
+from urllib.request import build_opener, urlopen
+
+from archived_reports import MAX_PAYLOAD, verify_payloads
+from legacy_health_history import NeverRedirect
 
 
 class Assets(HTMLParser):
@@ -24,8 +27,10 @@ class Assets(HTMLParser):
             self.urls.append(attrs["href"])
 
 
-def check(base, commit, version=None, reports=False):
+def check(base, commit, version=None, reports=False, retained_archive=False):
     base = base.rstrip("/") + "/"
+    if reports and retained_archive:
+        raise ValueError("Select current reports or the retained archive, not both")
 
     def fetch(path):
         url = urljoin(base, path)
@@ -60,10 +65,20 @@ def check(base, commit, version=None, reports=False):
     brand = fetch("assets/brand.css")
     if hashlib.sha256(brand).hexdigest() != identity["brand"]["sha256"]:
         raise ValueError("Published brand checksum mismatch")
-    if reports:
+    if reports or retained_archive:
         landing = fetch("index.html").decode()
         if "livingproof-evaluator-health/reports/" not in landing:
             raise ValueError("Missing manual reports link")
+    if retained_archive:
+        opener = build_opener(NeverRedirect())
+
+        def fetch_archived(name):
+            # Names have already been checked against the pinned, safe receipt paths.
+            with opener.open(urljoin(base, "reports/" + name), timeout=20) as response:
+                return response.read(MAX_PAYLOAD + 1)
+
+        verify_payloads(fetch_archived)
+    if reports:
         publication = json.loads(fetch("reports/publication.json"))
         if publication.get("release_commit") != commit or (
             version is not None and publication.get("release_tag") != "v" + version
@@ -86,7 +101,15 @@ def main():
     parser.add_argument("--url", required=True, help="Manual base URL, including repository path")
     parser.add_argument("--commit", required=True, help="Expected full source commit SHA")
     parser.add_argument("--version", help="Require the published stable release version")
-    parser.add_argument("--reports", action="store_true", help="Check the released consumer report")
+    report_mode = parser.add_mutually_exclusive_group()
+    report_mode.add_argument(
+        "--reports", action="store_true", help="Check the released consumer report"
+    )
+    report_mode.add_argument(
+        "--retained-archive",
+        action="store_true",
+        help="Check the exact archived v1.5.0 report independently of the manual release",
+    )
     parser.add_argument("--attempts", type=int, default=1, help="Retry count for Pages propagation")
     args = parser.parse_args()
     if urlsplit(args.url).scheme not in {"http", "https"}:
@@ -95,7 +118,7 @@ def main():
         parser.error("Expected a 40-character SHA and 1–6 attempts")
     for attempt in range(args.attempts):
         try:
-            check(args.url, args.commit, args.version, args.reports)
+            check(args.url, args.commit, args.version, args.reports, args.retained_archive)
             return
         except (OSError, ValueError, KeyError) as exc:
             if attempt == args.attempts - 1:
