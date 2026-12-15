@@ -28,9 +28,7 @@ def validate(sha, dirty, package, env, tag_commit=None):
             raise ValueError("Candidate must match shared unique PR/run/attempt version")
         if env.get("CANDIDATE_COMMIT") != sha:
             raise ValueError("Candidate source/package mismatch")
-        expected_package = (
-            version.removesuffix(suffix) + f".dev{run}{run_id.zfill(20)}{attempt.zfill(20)}"
-        )
+        expected_package = version.removesuffix(suffix) + f".dev{run}+gha.{run_id}.{attempt}"
         if env.get("CANDIDATE_PACKAGE_VERSION") != expected_package:
             raise ValueError("Candidate Python version must include shared run ID and attempt")
         result.update(
