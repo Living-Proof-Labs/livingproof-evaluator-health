@@ -1,6 +1,6 @@
 services:
   tooling:
-    image: ghcr.io/living-proof-labs/livingproof:17.0.2-development@sha256:1a9924834f07252990ab6dd1b8dcb558550e2e52c04ea41fc3635058df49c8d8
+    image: ghcr.io/living-proof-labs/livingproof:17.0.11-development@sha256:6536bfd37c84811b606a5ce1122c0e542e83ee31862dbfab9f5aeebf885143c0
     user: "${LOCAL_UID:-1000}:${LOCAL_GID:-1000}"
     working_dir: /workspace
     environment:
