@@ -1,6 +1,6 @@
 {
   "extends": [
-    "github>Living-Proof-Labs/collaboration-guidelines:renovate-preset#v10.0.26"
+    "github>Living-Proof-Labs/collaboration-guidelines:renovate-preset#v10.0.27"
   ],
   "enabledManagers": [
     "renovate-config",
