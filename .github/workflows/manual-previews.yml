@@ -35,7 +35,7 @@ jobs:
         uses: Living-Proof-Labs/living-proof-labs.github.io/.github/actions/publish-pr-previews@66e94a1c7d6c0baef0d7e52b4ec2034412286531 # v2.4.0
         with:
           preview-workflow: docs.yml
-          release-workflow: release.yml
+          release-workflow: docs.yml
           release-tag: ${{ steps.release.outputs.tag }}
           release-commit: ${{ steps.release.outputs.commit }}
           output-dir: ${{ runner.temp }}/combined-site
