@@ -338,6 +338,7 @@ jobs:
         run: python3 tools/docs/reports.py attach artifacts/site artifacts/reports-site/reports artifacts/published-consumer/publication.json
       - uses: actions/upload-pages-artifact@56afc609e74202658d3ffba0e8f6dda462b719fa # v3.0.1
         with:
+          name: github-pages-${{ github.run_attempt }}
           path: artifacts/site
   deploy:
     needs: [release, production]
@@ -410,7 +411,7 @@ jobs:
       - name: Download release Pages artifact
         uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
         with:
-          name: github-pages
+          name: github-pages-${{ github.run_attempt }}
           path: ${{ runner.temp }}/release-site
       - name: Extract release manual
         run: |
@@ -424,8 +425,11 @@ jobs:
           main-dir: ${{ runner.temp }}/release-manual
           preview-workflow: docs.yml
           output-dir: ${{ runner.temp }}/combined-site
+          artifact-name: github-pages-previews-${{ github.run_attempt }}
       - id: deployment
-        uses: actions/deploy-pages@d6db90164ac5ed86f2b6aed7e0febac5b3c0c03e # v4.0.5
+        uses: Living-Proof-Labs/living-proof-labs.github.io/.github/actions/deploy-pages@d63892a3d2549c6e33910d9dae64e5a5d989ad8e # v2.4.6
+        with:
+          artifact_name: github-pages-previews-${{ github.run_attempt }}
   smoke:
     name: Published documentation smoke
     needs: [release, deploy]
