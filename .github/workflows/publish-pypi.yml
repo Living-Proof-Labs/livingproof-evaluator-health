@@ -115,7 +115,7 @@ jobs:
           path: pypi-dist/
           merge-multiple: true
       - name: Recheck transferred bytes before publication
-        uses: Living-Proof-Labs/pypi-action/.github/actions/verify-pypi@51a2e3fc429949b665b2ba92b8b35376ac63d2e6 # v1.3.6
+        uses: Living-Proof-Labs/pypi-action/.github/actions/verify-pypi@ecba3b853abfacabaa1ff8443e72d10ad504097a # v1.3.7
         with:
           checksums: ${{ needs.prepare.outputs.checksums }}
       - name: Publish through Trusted Publishing
