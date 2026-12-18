@@ -2,12 +2,12 @@
 """Manual Health-only evidence replay through the installed Verifier and Results."""
 
 import argparse
-from hashlib import sha256
 import json
-from pathlib import Path
 import subprocess
 import sys
 import sysconfig
+from hashlib import sha256
+from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 FIXTURE = ROOT / "tests/fixtures/height-criterion"
