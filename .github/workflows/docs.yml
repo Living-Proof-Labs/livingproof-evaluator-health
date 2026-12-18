@@ -215,7 +215,7 @@ jobs:
       group: queue-pypi-${{ needs.release.outputs.git-tag }}
       cancel-in-progress: false
     steps:
-      - uses: Living-Proof-Labs/pypi-action/.github/actions/dispatch-pypi@0f9040e51514c6cb24206e8c2fb241b08074cf51 # v1.3.12
+      - uses: Living-Proof-Labs/pypi-action/.github/actions/dispatch-pypi@05d96174b42b707b5e91c8b29236ac537de8d587 # v1.3.13
         with:
           tag: ${{ needs.release.outputs.git-tag }}
           source-sha: ${{ needs.release.outputs.commit }}
