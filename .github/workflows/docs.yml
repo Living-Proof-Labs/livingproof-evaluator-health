@@ -62,7 +62,7 @@ jobs:
       - run: bash tools/tooling task -t Taskfile.runtime.yml verify
       - run: bash tools/tooling task -t Taskfile.runtime.yml docs:test
       - name: Stage shared docs theme
-        uses: Living-Proof-Labs/living-proof-labs.github.io@6ff3d2a64bd4203c79b52f87aeb70872e48c25f8 # v2.6.2
+        uses: Living-Proof-Labs/living-proof-labs.github.io@1c65501f1af46b55c90d429d21bfe2aa47a6e5cf # v2.6.3
         with:
           destination: artifacts/docs-brand.css
       - run: >-
@@ -294,7 +294,7 @@ jobs:
           test "$(bash tools/tooling uv run --locked --no-sync --no-python-downloads python -m livingproof_evaluator_health --version)" = "livingproof-evaluator-health $RELEASE_VERSION"
           bash tools/tooling uv run --locked --no-sync --no-python-downloads python -m livingproof_evaluator_health --help
       - name: Stage shared docs theme
-        uses: Living-Proof-Labs/living-proof-labs.github.io@6ff3d2a64bd4203c79b52f87aeb70872e48c25f8 # v2.6.2
+        uses: Living-Proof-Labs/living-proof-labs.github.io@1c65501f1af46b55c90d429d21bfe2aa47a6e5cf # v2.6.3
         with:
           destination: artifacts/docs-brand.css
       - run: >-
@@ -420,14 +420,14 @@ jobs:
           tar -xf "${{ runner.temp }}/release-site/artifact.tar" -C "${{ runner.temp }}/release-manual"
           test -f "${{ runner.temp }}/release-manual/index.html"
       - name: Assemble open PR previews
-        uses: Living-Proof-Labs/living-proof-labs.github.io/.github/actions/publish-pr-previews@6ff3d2a64bd4203c79b52f87aeb70872e48c25f8 # v2.6.2
+        uses: Living-Proof-Labs/living-proof-labs.github.io/.github/actions/publish-pr-previews@1c65501f1af46b55c90d429d21bfe2aa47a6e5cf # v2.6.3
         with:
           main-dir: ${{ runner.temp }}/release-manual
           preview-workflow: docs.yml
           output-dir: ${{ runner.temp }}/combined-site
           artifact-name: github-pages-previews-${{ github.run_attempt }}
       - id: deployment
-        uses: Living-Proof-Labs/living-proof-labs.github.io/.github/actions/deploy-pages@6ff3d2a64bd4203c79b52f87aeb70872e48c25f8 # v2.6.2
+        uses: Living-Proof-Labs/living-proof-labs.github.io/.github/actions/deploy-pages@1c65501f1af46b55c90d429d21bfe2aa47a6e5cf # v2.6.3
         with:
           artifact_name: github-pages-previews-${{ github.run_attempt }}
   smoke:
