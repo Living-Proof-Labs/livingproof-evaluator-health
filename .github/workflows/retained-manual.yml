@@ -138,7 +138,7 @@ jobs:
           path: manual-release
       - name: Stage shared docs theme
         if: inputs.mode != 'rollback'
-        uses: Living-Proof-Labs/living-proof-labs.github.io@a8a5f41124b2ed115915e4562608fa6f2199bf77 # v2.7.0
+        uses: Living-Proof-Labs/living-proof-labs.github.io@50c38a6ed991a96ba1c218b19500ea55f9b50e31 # v2.8.0
         with:
           destination: manual-release/artifacts/docs-brand.css
       - name: Build and verify the exact release manual
@@ -214,7 +214,7 @@ jobs:
             test "$(gh api "repos/$GITHUB_REPOSITORY/commits/$RELEASE_TAG" --jq .sha)" = "$RELEASE_COMMIT"
           fi
       - id: deployment
-        uses: Living-Proof-Labs/living-proof-labs.github.io/.github/actions/deploy-pages@a8a5f41124b2ed115915e4562608fa6f2199bf77 # v2.7.0
+        uses: Living-Proof-Labs/living-proof-labs.github.io/.github/actions/deploy-pages@50c38a6ed991a96ba1c218b19500ea55f9b50e31 # v2.8.0
         with:
           artifact_name: github-pages-${{ github.run_attempt }}
   smoke:
