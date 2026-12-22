@@ -1,0 +1,24 @@
+{
+  "format": "livingproof-host-health/1",
+  "clock": "mcap-log-time",
+  "sampling_interval_s": 0.5,
+  "samples": [
+    {
+      "time_ns": "0",
+      "phase": "start",
+      "wall_time_ns": "1797976117892315449",
+      "memory_percent": 15.78,
+      "disk_percent": 12.54,
+      "disk_free_bytes": 119647928320
+    },
+    {
+      "time_ns": "1000000000",
+      "phase": "end",
+      "wall_time_ns": "1797976117909121194",
+      "cpu_percent": 8.33,
+      "memory_percent": 15.78,
+      "disk_percent": 12.54,
+      "disk_free_bytes": 119647924224
+    }
+  ]
+}

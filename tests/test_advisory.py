@@ -193,7 +193,8 @@ def test_health_json_keeps_per_trial_documents(tmp_path):
     assert completed.returncode == 0, completed.stderr
     health = parse(result.parent / "health.json")
     assert health["format"] == "livingproof-evaluator-health/1"
-    assert set(health) == {"format", "trials"}
+    # dynamic_health (#319) is the only additive top-level key.
+    assert set(health) == {"format", "trials", "dynamic_health"}
     legacy = tmp_path / "legacy.json"
     per_trial = run_cli(
         tmp_path,
