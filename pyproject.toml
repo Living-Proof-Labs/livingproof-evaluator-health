@@ -42,6 +42,9 @@ packages = ["src/livingproof_evaluator_health"]
 
 [tool.hatch.build.targets.wheel.force-include]
 "uv.lock" = "livingproof_evaluator_health/runtime-lock.toml"
+# livingproof-verifier resolves {"package": "livingproof-evaluator-health", "version": ...}
+# from the installed wheel, so the implementation descriptor must ship inside it.
+"livingproof-evaluator.json" = "livingproof_evaluator_health/livingproof-evaluator.json"
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
