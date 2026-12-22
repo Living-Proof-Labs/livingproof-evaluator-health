@@ -24,6 +24,7 @@ from __future__ import annotations
 import hashlib
 import json
 import re
+from copy import deepcopy
 from pathlib import Path
 from typing import Any
 
@@ -262,16 +263,38 @@ def adapter_candidates(robot: str | None) -> list[str]:
     return names
 
 
-def select_robot_adapter(robot: str | None) -> tuple[str | None, Any]:
-    """Return (entry-point name, AdapterLookup) for the recorded robot."""
-    candidates = adapter_candidates(robot)
-    if not candidates:
-        return None, None
-    registered = set(available_health_adapters())
-    for name in candidates:
-        if name in registered:
-            return name, load_health_adapter(name)
-    return candidates[0], load_health_adapter(candidates[0])
+class _RunCache:
+    """Per-run memo of discovery and file reads shared by every trial.
+
+    Entry-point discovery scans installed distribution metadata, which is far
+    too expensive to repeat for every trial of a large multi-trial manifest.
+    """
+
+    def __init__(self):
+        registered_all = available_health_adapters()
+        self.registered = [name for name in registered_all if name != HOST_VITALS_ADAPTER]
+        self._registered_set = set(registered_all)
+        self._lookups: dict[str, Any] = {}
+        self._contexts: dict[str | None, dict[str, Any]] = {}
+
+    def lookup(self, name: str):
+        if name not in self._lookups:
+            self._lookups[name] = load_health_adapter(name)
+        return self._lookups[name]
+
+    def select(self, robot: str | None) -> tuple[str | None, Any]:
+        candidates = adapter_candidates(robot)
+        if not candidates:
+            return None, None
+        for name in candidates:
+            if name in self._registered_set:
+                return name, self.lookup(name)
+        return candidates[0], self.lookup(candidates[0])
+
+    def context(self, evidence, manifest, trial_name):
+        if trial_name not in self._contexts:
+            self._contexts[trial_name] = run_context(evidence, manifest, trial_name)
+        return self._contexts[trial_name]
 
 
 def _observation_dir(evidence: Path, media: Path | None) -> Path | None:
@@ -421,15 +444,32 @@ def evaluate_dynamic(
     trials = []
     files: list[tuple[str, bytes]] = []
     multi = len(reports) > 1
-    host_lookup = load_health_adapter(HOST_VITALS_ADAPTER)
+    cache = _RunCache()
+    host_lookup = cache.lookup(HOST_VITALS_ADAPTER)
+    # Trials that share a trial name share the run context, adapters, samples
+    # and host vitals, so their dynamic result and snapshot bytes are identical.
+    # Compute each distinct trial name once and reuse it (large multi-trial
+    # manifests repeat the same recording thousands of times).
+    computed: dict[str | None, tuple[dict[str, Any], bytes, int]] = {}
     for report in reports:
         trial = report.get("trial") if isinstance(report.get("trial"), dict) else {}
         index = trial.get("index", 1)
         trial_name = _text(trial.get("name")) or _text(report.get("name"))
-        context = run_context(evidence, manifest, trial_name)
+        filename = f"health-snapshots-trial-{index}.json" if multi else "health-snapshots.json"
+        if trial_name in computed:
+            template, snapshot_bytes, _snapshot_count = computed[trial_name]
+            files.append((filename, snapshot_bytes))
+            # Only the trial index and snapshot file name differ between trials
+            # with the same name; share the remaining read-only values.
+            entry = dict(template)
+            entry["trial"] = index
+            entry["snapshots"] = dict(template["snapshots"], uri=filename)
+            trials.append(entry)
+            continue
+        context = cache.context(evidence, manifest, trial_name)
         behavior = context["behavior"]
         robot = context["robot"]
-        adapter_name, lookup = select_robot_adapter(robot)
+        adapter_name, lookup = cache.select(robot)
 
         lookups: dict[str, Any] = {}
         evidence_by_adapter: dict[str, list] = {}
@@ -498,9 +538,7 @@ def evaluate_dynamic(
         robot_coverage["robot_source"] = _SOURCE_LABEL.get(context["robot_source"] or "")
         if context["robot_distribution"]:
             robot_coverage["robot_distribution"] = context["robot_distribution"]
-        robot_coverage["registered_adapters"] = [
-            name for name in available_health_adapters() if name != HOST_VITALS_ADAPTER
-        ]
+        robot_coverage["registered_adapters"] = list(cache.registered)
 
         host_entry = summary.get(HOST_VITALS_ADAPTER, {})
         adapters = {
@@ -543,6 +581,12 @@ def evaluate_dynamic(
                     "count": len(evaluated),
                 },
             }
+        )
+
+        computed[trial_name] = (
+            deepcopy(trials[-1]),
+            snapshot_bytes,
+            len(evaluated),
         )
 
     dynamic = {
