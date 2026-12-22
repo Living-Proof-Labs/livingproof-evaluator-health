@@ -458,6 +458,14 @@ def compute_trial_health(
         "engine": engine,
         "label": source_label,
     }
+    # Aliases read by the released livingproof-reporter 5.15.0 Health panel
+    # (source.simulator / source.name and source.topic / source.topics).
+    if primary_kind == "simulator" and primary_stream != "none":
+        source["simulator"] = _engine_display(engine)
+        source["name"] = _engine_display(engine)
+    if primary_stream != "none":
+        source["topic"] = primary_stream
+        source["topics"] = [primary_stream]
 
     availability = _merge_availability(sim_avail, rob_avail)
     primary_snaps = sim_snaps if sim_snaps else rob_snaps
@@ -581,6 +589,9 @@ def compute_trial_health(
             max_gap_at_ns = timestamps_ns[i]
 
     threshold_obj = {"value": threshold_m, "unit": "m"} if threshold_m is not None else None
+    if threshold_m is not None:
+        # Alias read by the released livingproof-reporter 5.15.0 Health panel.
+        threshold["fall_height_m"] = threshold_m
     metrics: list[dict[str, Any]] = []
 
     if min_height is not None:
@@ -598,7 +609,7 @@ def compute_trial_health(
             _metric(
                 "min_base_height",
                 "Minimum base height",
-                status="recorded",
+                status="below_threshold" if comp == "below" else "recorded",
                 value=_round_num(val, 5),
                 unit="m",
                 time_s=_ns_to_s(tns),
@@ -886,7 +897,7 @@ def compute_trial_health(
             _metric(
                 "end_base_height",
                 "End-of-trial base height",
-                status="recorded",
+                status="below_threshold" if comp == "below" else "recorded",
                 value=_round_num(val, 5),
                 unit="m",
                 time_s=_ns_to_s(tns),
@@ -959,12 +970,20 @@ def compute_trial_health(
                 }
             )
 
+    for m in metrics:
+        # Alias read by the released livingproof-reporter 5.15.0 Health panel.
+        # sample_coverage stores the trial duration in time_s, not an event time.
+        if m["time_s"] is not None and m["id"] != "sample_coverage":
+            m["at_s"] = m["time_s"]
+
     return {
         "trial": {
             "index": trial_index,
             "name": trial_name,
             "observation_sha256": observation_sha256,
         },
+        # Alias read by the released livingproof-reporter 5.15.0 Health panel.
+        "name": trial_name,
         "source": source,
         "threshold": threshold,
         "metrics": metrics,
@@ -977,6 +996,17 @@ def compute_trial_health(
     }
 
 
+# Statuses that mean the metric was computed from recorded signals. The released
+# livingproof-reporter 5.15.0 Health panel reads only status to show
+# "Below threshold", so a below-threshold height carries below_threshold
+# while still being a recorded measurement.
+RECORDED_STATUSES = frozenset({"recorded", "below_threshold", "above_threshold"})
+
+
+def _is_recorded(m: dict[str, Any]) -> bool:
+    return m.get("status") in RECORDED_STATUSES
+
+
 def _find_metric(trial_report: dict[str, Any], metric_id: str) -> dict[str, Any] | None:
     for m in trial_report.get("metrics", []):
         if m.get("id") == metric_id:
@@ -985,7 +1015,7 @@ def _find_metric(trial_report: dict[str, Any], metric_id: str) -> dict[str, Any]
 
 
 def _fmt_metric_detail(m: dict[str, Any]) -> str:
-    if m["status"] != "recorded" or m["value"] is None:
+    if not _is_recorded(m) or m["value"] is None:
         return m.get("note") or "Not recorded"
     val = m["value"]
     unit = f" {m['unit']}" if m.get("unit") else ""
@@ -1043,7 +1073,7 @@ def build_descriptor_and_advisory(
             )
 
         for m in report["metrics"]:
-            if m["status"] == "recorded":
+            if _is_recorded(m):
                 facts.append(
                     {
                         "state": "setting",
@@ -1071,7 +1101,7 @@ def build_descriptor_and_advisory(
                 )
 
         min_h = _find_metric(report, "min_base_height")
-        if min_h and min_h["status"] == "recorded" and min_h.get("comparison") == "below":
+        if min_h and _is_recorded(min_h) and min_h.get("comparison") == "below":
             any_fall = True
             any_finding = True
             t_val = min_h["threshold"]["value"]
@@ -1091,12 +1121,7 @@ def build_descriptor_and_advisory(
             findings.append(finding)
 
         nfc = _find_metric(report, "non_foot_contacts")
-        if (
-            nfc
-            and nfc["status"] == "recorded"
-            and isinstance(nfc["value"], int)
-            and nfc["value"] > 0
-        ):
+        if nfc and _is_recorded(nfc) and isinstance(nfc["value"], int) and nfc["value"] > 0:
             any_finding = True
             finding = {
                 "text": _sanitize_plain(
@@ -1131,7 +1156,7 @@ def build_descriptor_and_advisory(
         end_h = _find_metric(report, "end_base_height")
 
         s_bits: list[str] = []
-        if min_h and min_h["status"] == "recorded":
+        if min_h and _is_recorded(min_h):
             if min_h.get("comparison") == "below":
                 t_val = min_h["threshold"]["value"]
                 s_bits.append(
@@ -1149,20 +1174,15 @@ def build_descriptor_and_advisory(
         else:
             s_bits.append("Base height not recorded")
 
-        if tilt and tilt["status"] == "recorded":
+        if tilt and _is_recorded(tilt):
             s_bits.append(f"peak tilt {tilt['value']:g} deg")
-        if (
-            nfc
-            and nfc["status"] == "recorded"
-            and isinstance(nfc["value"], int)
-            and nfc["value"] > 0
-        ):
+        if nfc and _is_recorded(nfc) and isinstance(nfc["value"], int) and nfc["value"] > 0:
             s_bits.append(f"{nfc['value']} non-foot contacts")
         s_bits.append("hardware telemetry (torque, current, temperature, battery) not recorded")
         summary_parts.append(prefix + "; ".join(s_bits) + ".")
 
         d_bits: list[str] = [f"Source: {report['source']['label']}."]
-        if cov and cov["status"] == "recorded":
+        if cov and _is_recorded(cov):
             d_bits.append(f"Coverage: {cov['value']} samples ({cov.get('note', '')}).")
         for m in (min_h, tilt, gyro, linvel, jvel, track, nfc, end_h):
             if m is not None:
@@ -1174,9 +1194,16 @@ def build_descriptor_and_advisory(
     details = _sanitize_plain(" ".join(detail_parts), 2000)
 
     success_copy: str | None = None
-    if not any_fall and not any_finding:
-        min_h0 = _find_metric(reports[0], "min_base_height") if reports else None
-        if min_h0 and min_h0["status"] == "recorded":
+    # Only claim posture stayed above the fall threshold when every trial
+    # actually declared one and the recorded minimum was compared against it.
+    threshold_checked = bool(reports) and all(
+        report["threshold"]["value_m"] is not None
+        and (_find_metric(report, "min_base_height") or {}).get("comparison") == "above"
+        for report in reports
+    )
+    if not any_fall and not any_finding and threshold_checked:
+        min_h0 = _find_metric(reports[0], "min_base_height")
+        if min_h0 and _is_recorded(min_h0):
             success_copy = _sanitize_plain(
                 "Recorded simulator posture remained above the fall threshold with no "
                 "named non-foot contacts; hardware telemetry (torque, current, temperature, "
@@ -1226,7 +1253,7 @@ def render_health_markdown(reports: list[dict[str, Any]]) -> str:
         lines.append("| --- | --- | --- | --- | --- |")
         for m in report["metrics"]:
             status = m["status"]
-            if status == "recorded" and m["value"] is not None:
+            if status in RECORDED_STATUSES and m["value"] is not None:
                 val = m["value"]
                 unit = f" {m['unit']}" if m.get("unit") else ""
                 val_str = f"{val:g}{unit}" if isinstance(val, float) else f"{val}{unit}"

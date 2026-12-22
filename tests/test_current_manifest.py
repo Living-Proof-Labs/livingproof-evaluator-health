@@ -235,6 +235,7 @@ def test_current_manifest_upright_pass_with_mcaps_and_result_dir(tmp_path):
         "name": "fall_base_height",
         "value_m": 0.5,
         "source": "manifest.parameters.fall_base_height",
+        "fall_height_m": 0.5,
     }
 
     by_id = {m["id"]: m for m in trial["metrics"]}
@@ -292,6 +293,7 @@ def test_fallen_run_emits_health_finding_and_omits_success_copy(tmp_path):
         "name": "fall_base_height",
         "value_m": 0.5,
         "source": "manifest.parameters.fall_height",
+        "fall_height_m": 0.5,
     }
     by_id = {m["id"]: m for m in trial["metrics"]}
     assert by_id["min_base_height"]["comparison"] == "below"
@@ -373,3 +375,138 @@ def test_trial_json_fallback_and_absent_signals_reported_not_recorded(tmp_path):
         "joints",
         "contacts",
     } <= not_rec_ids
+
+
+def _evaluate(tmp_path: Path, name: str, **kwargs) -> tuple[dict, dict, str]:
+    manifest = _make_run(tmp_path / name, **kwargs)
+    out_dir = tmp_path / f"{name}-out"
+    proc = _run_evaluator(manifest, out_dir)
+    assert proc.returncode == 0, proc.stderr
+    result_text = (out_dir / "result.json").read_text(encoding="utf-8")
+    health = json.loads((out_dir / "health.json").read_text(encoding="utf-8"))
+    return json.loads(result_text), health, result_text
+
+
+_UPRIGHT = [
+    (0, _make_sim_msg(0, 0.0, z=0.75, pitch_deg=1.0)),
+    (3_400_000_000, _make_sim_msg(1, 3.40, z=0.71, pitch_deg=4.0)),
+    (4_000_000_000, _make_sim_msg(2, 4.00, z=0.73, pitch_deg=2.0)),
+]
+_FALLEN = [
+    (0, _make_sim_msg(0, 0.0, z=0.74, pitch_deg=1.0)),
+    (3_400_000_000, _make_sim_msg(1, 3.40, z=0.38, pitch_deg=58.0)),
+]
+
+
+def test_undeclared_fall_threshold_omits_success_copy_on_upright_run(tmp_path):
+    result, health, text = _evaluate(
+        tmp_path, "upright-undeclared", parameters={"command_speed": 0.5}, sim_msgs=_UPRIGHT
+    )
+    trial = health["trials"][0]
+    assert trial["threshold"]["value_m"] is None
+    assert trial["threshold"]["source"] == "not_declared"
+    assert "fall_height_m" not in trial["threshold"]
+    by_id = {m["id"]: m for m in trial["metrics"]}
+    assert by_id["min_base_height"]["comparison"] is None
+    assert by_id["min_base_height"]["status"] == "recorded"
+    assert "success_copy" not in result["descriptor"]
+    assert "above the fall threshold" not in text.lower()
+    facts = {f["label"]: f for f in result["descriptor"]["facts"]}
+    assert facts["Fall height threshold"]["state"] == "not_checked"
+
+
+def test_undeclared_fall_threshold_makes_no_threshold_claim_on_fallen_run(tmp_path):
+    result, health, text = _evaluate(
+        tmp_path,
+        "fallen-undeclared",
+        run_id="g1-gazebo-walk-corner-left",
+        parameters={},
+        sim_msgs=_FALLEN,
+    )
+    trial = health["trials"][0]
+    assert trial["threshold"]["source"] == "not_declared"
+    by_id = {m["id"]: m for m in trial["metrics"]}
+    assert by_id["min_base_height"]["value"] == 0.38
+    assert by_id["min_base_height"]["comparison"] is None
+    assert by_id["min_base_height"]["status"] == "recorded"
+    assert "success_copy" not in result["descriptor"]
+    assert "above the fall threshold" not in text.lower()
+    assert "threshold)" not in result["advisory"]["summary"].lower()
+
+
+def test_declared_threshold_still_emits_success_copy_when_upright(tmp_path):
+    result, _, _ = _evaluate(tmp_path, "upright-declared", sim_msgs=_UPRIGHT)
+    assert "success_copy" in result["descriptor"]
+
+
+def test_health_json_carries_reporter_5_15_timestamps_and_trial_name(tmp_path):
+    _, health, _ = _evaluate(tmp_path, "aliases", sim_msgs=_UPRIGHT)
+    trial = health["trials"][0]
+    assert trial["name"] == "g1-mujoco-walk-hallway"
+    assert trial["name"] == trial["trial"]["name"]
+    by_id = {m["id"]: m for m in trial["metrics"]}
+    assert by_id["min_base_height"]["at_s"] == 3.4
+    assert by_id["min_base_height"]["at_s"] == by_id["min_base_height"]["time_s"]
+    for m in trial["metrics"]:
+        if m["time_s"] is not None and m["id"] != "sample_coverage":
+            assert m["at_s"] == m["time_s"], m["id"]
+    assert "at_s" not in by_id["sample_coverage"]
+
+
+def test_health_json_carries_reporter_5_15_threshold_reference(tmp_path):
+    _, health, _ = _evaluate(
+        tmp_path, "threshold-alias", parameters={"fall_height": 0.5}, sim_msgs=_UPRIGHT
+    )
+    trial = health["trials"][0]
+    assert trial["threshold"]["fall_height_m"] == 0.5
+    assert trial["threshold"]["value_m"] == 0.5
+
+
+def test_below_threshold_min_height_status_is_below_threshold(tmp_path):
+    result, health, _ = _evaluate(
+        tmp_path,
+        "fallen-status",
+        run_id="g1-gazebo-walk-corner-left",
+        sim_msgs=_FALLEN,
+    )
+    by_id = {m["id"]: m for m in health["trials"][0]["metrics"]}
+    assert by_id["min_base_height"]["status"] == "below_threshold"
+    assert by_id["min_base_height"]["comparison"] == "below"
+    assert by_id["end_base_height"]["status"] == "below_threshold"
+    # The below-threshold measurement is still reported as a measured fact and finding.
+    findings = result["descriptor"]["findings"]
+    assert len(findings) == 1 and findings[0]["tier"] == "health_finding"
+    facts = {f["label"]: f for f in result["descriptor"]["facts"]}
+    assert facts["Minimum base height"]["state"] == "setting"
+    assert "0.38 m" in facts["Minimum base height"]["detail"]
+    assert "below" in result["advisory"]["summary"].lower()
+    assert "success_copy" not in result["descriptor"]
+
+
+def test_health_json_carries_reporter_5_15_source_chip_fields(tmp_path):
+    _, health, _ = _evaluate(
+        tmp_path, "source-gazebo", run_id="g1-gazebo-walk-corner-left", sim_msgs=_UPRIGHT
+    )
+    source = health["trials"][0]["source"]
+    assert source["simulator"] == "Gazebo"
+    assert source["name"] == "Gazebo"
+    assert source["topic"] == "/sim/observation"
+    assert source["topics"] == ["/sim/observation"]
+    assert source["engine"] == "gazebo" and source["stream"] == "/sim/observation"
+
+    _, health, _ = _evaluate(tmp_path, "source-mujoco", sim_msgs=_UPRIGHT)
+    source = health["trials"][0]["source"]
+    assert source["simulator"] == "MuJoCo"
+    assert source["topic"] == "/sim/observation"
+
+
+def test_trial_json_fallback_source_chip_names_trial_json(tmp_path):
+    obs = [_make_sim_msg(0, 0.0, z=0.68), _make_sim_msg(1, 0.02, z=0.66)]
+    manifest = _make_run(tmp_path / "fallback-chip", trial_observations=obs)
+    out_dir = tmp_path / "fallback-chip-out"
+    proc = _run_evaluator(manifest, out_dir)
+    assert proc.returncode == 0, proc.stderr
+    trial = json.loads((out_dir / "health.json").read_text(encoding="utf-8"))["trials"][0]
+    assert trial["source"]["topic"] == "trial.json"
+    assert trial["source"]["simulator"] == "MuJoCo"
+    assert trial["name"] == "g1-mujoco-walk-hallway"
