@@ -305,8 +305,52 @@ def _inputs(context, reports):
     return inputs
 
 
-def health_document(reports):
-    return {"format": "livingproof-evaluator-health/1", "trials": reports}
+def health_document(reports, dynamic=None):
+    document = {"format": "livingproof-evaluator-health/1", "trials": reports}
+    if dynamic is not None:
+        # Additive Phase 2 section (#319). Existing keys stay unchanged.
+        document["dynamic_health"] = dynamic
+    return document
+
+
+def _dynamic(context, reports, disabled):
+    """Robot-adapter and host-vitals health items for the advisory details file."""
+    from .dynamic import evaluate_dynamic
+
+    manifest, _ = context.manifest
+    trial_doc = None
+    if is_single_trial_manifest(manifest):
+        try:
+            trial_entry = manifest.get("trial") or {}
+            trial_doc = json.loads(child(context.evidence, trial_entry.get("path")).read_bytes())
+        except (OSError, ValueError, TypeError):
+            trial_doc = None
+    try:
+        return evaluate_dynamic(
+            evidence=context.evidence,
+            media=context.media,
+            manifest=manifest,
+            reports=reports,
+            trial_doc=trial_doc,
+            disabled=disabled,
+        )
+    except Exception as error:  # noqa: BLE001 - dynamic items are advisory; never refuse
+        from .dynamic import unavailable_dynamic
+
+        return unavailable_dynamic(reports, f"{type(error).__name__}: {error}"), []
+
+
+def _write_snapshots(out_dir, files):
+    for name, _ in files:
+        target = out_dir / name
+        if _occupied(target):
+            raise FileExistsError(f"Refusing to overwrite {target}")
+    written = []
+    for name, data in files:
+        target = out_dir / name
+        _create(target, data)
+        written.append(target)
+    return written
 
 
 def result_document(
@@ -437,7 +481,8 @@ def write_advisory(manifest_path, media, output, disabled=False):
 
     if is_single_trial_manifest(manifest):
         reports, obs_path, stream_paths = evaluate_current_manifest(context, disabled)
-        health_bytes = dump(health_document(reports))
+        dynamic, snapshot_files = _dynamic(context, reports, disabled)
+        health_bytes = dump(health_document(reports, dynamic))
         markdown_bytes = render_health_markdown(reports).encode("utf-8")
         presentation = build_descriptor_and_advisory(reports)
         completed = datetime.now(UTC)
@@ -460,6 +505,7 @@ def write_advisory(manifest_path, media, output, disabled=False):
         for target in (result_path, details_path, markdown_path):
             if _occupied(target):
                 raise FileExistsError(f"Refusing to overwrite {target}")
+        snapshots = _write_snapshots(out_dir, snapshot_files)
         _create(details_path, health_bytes)
         try:
             _create(markdown_path, markdown_bytes)
@@ -467,6 +513,8 @@ def write_advisory(manifest_path, media, output, disabled=False):
         except Exception:
             details_path.unlink(missing_ok=True)
             markdown_path.unlink(missing_ok=True)
+            for path in snapshots:
+                path.unlink(missing_ok=True)
             raise
         return
 
@@ -476,7 +524,8 @@ def write_advisory(manifest_path, media, output, disabled=False):
         raise ValueError(f"Health was not run: {reason}.")
 
     reports = collect(context, disabled)
-    health_bytes = dump(health_document(reports))
+    dynamic, snapshot_files = _dynamic(context, reports, disabled)
+    health_bytes = dump(health_document(reports, dynamic))
     from .criterion import text_for
 
     presented = []
@@ -503,9 +552,12 @@ def write_advisory(manifest_path, media, output, disabled=False):
     if _occupied(result_path) or _occupied(details_path):
         occupied = result_path if _occupied(result_path) else details_path
         raise FileExistsError(f"Refusing to overwrite {occupied}")
+    snapshots = _write_snapshots(out_dir, snapshot_files)
     _create(details_path, health_bytes)
     try:
         _create(result_path, result_bytes)
     except Exception:
         details_path.unlink(missing_ok=True)
+        for path in snapshots:
+            path.unlink(missing_ok=True)
         raise
