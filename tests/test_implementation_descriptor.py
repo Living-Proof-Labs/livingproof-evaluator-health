@@ -14,7 +14,7 @@ DESCRIPTOR = ROOT / "livingproof-evaluator.json"
 README = ROOT / "README.md"
 DESCRIPTOR_LINE = "Living-Proof-Labs/livingproof-evaluator-health@<tag>/livingproof-evaluator.json"
 PLACEHOLDER = re.compile(r"\{([A-Za-z_][A-Za-z0-9_]*)\}")
-FIXED = {"evidence_manifest", "media_dir", "result"}
+FIXED = {"evidence_manifest", "media_dir", "result_dir"}
 
 
 def load(path):
@@ -67,7 +67,7 @@ def test_arguments_use_only_fixed_placeholders():
         "{evidence_manifest}",
         {"if": "media_dir", "then": ["--media", "{media_dir}"]},
         "--out",
-        "{result}",
+        "{result_dir}",
     ]
     top_level = set()
     conditional = {}
@@ -80,8 +80,8 @@ def test_arguments_use_only_fixed_placeholders():
         for part in item["then"]:
             found.update(PLACEHOLDER.findall(part))
         conditional[item["if"]] = found
-    assert top_level <= {"evidence_manifest", "result"}
-    assert "evidence_manifest" in top_level and "result" in top_level
+    assert top_level <= {"evidence_manifest", "result_dir"}
+    assert "evidence_manifest" in top_level and "result_dir" in top_level
     assert "media_dir" not in top_level
     assert conditional == {"media_dir": {"media_dir"}}
     used = top_level | set().union(*conditional.values())
