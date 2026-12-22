@@ -70,12 +70,9 @@ def main(argv: list[str] | None = None) -> int:
         args.evidence is None or args.trial is None or args.trial < 1 or args.output is None
     ):
         parser.error("--evidence, positive --trial and --output are required")
-    if advisory and args.media is None:
-        # One line, with no argparse usage text, so a loader that maps exit 2 to
-        # refused keeps this sentence as the refusal reason.
-        reason = "media disabled" if args.media_disabled else "media missing"
-        print(f"Health was not run: {reason}.", file=sys.stderr)
-        return 2
+    # Current single-trial manifests read observation/*.mcap or trial.json directly
+    # without --media; legacy multi-trial manifests without --media are refused inside
+    # write_advisory with the exact same one-line message.
     try:
         if advisory:
             write_advisory(args.evidence_manifest, args.media, args.out, args.media_disabled)
@@ -87,7 +84,11 @@ def main(argv: list[str] | None = None) -> int:
             with args.output.open("x", encoding="utf-8") as stream:
                 stream.write(content)
     except (ValueError, OSError, KeyError, TypeError, RecursionError, McapError) as error:
-        print(f"health: {error}", file=sys.stderr)
+        msg = str(error)
+        if msg.startswith("Health was not run: "):
+            print(msg, file=sys.stderr)
+        else:
+            print(f"health: {msg}", file=sys.stderr)
         return 2
     return 0
 

@@ -97,7 +97,7 @@ def expand(arguments, values):
 
 
 def run_advisory(tmp_path, manifest, result, media=None, extra=()):
-    values = {"evidence_manifest": str(manifest), "result": str(result)}
+    values = {"evidence_manifest": str(manifest), "result": str(result), "result_dir": str(result)}
     if media is not None:
         values["media_dir"] = str(media)
     implementation = descriptor()

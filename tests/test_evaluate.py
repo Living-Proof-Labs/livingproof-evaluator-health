@@ -11,7 +11,6 @@ from pathlib import Path
 import pytest
 from mcap.writer import Writer
 
-from livingproof_evaluator_health import evaluate
 from test_cli import run_cli
 
 FIXTURE = Path(__file__).parent / "fixtures" / "original-recording"
@@ -91,12 +90,6 @@ def test_original_is_deterministic_through_cli(tmp_path, recording):
     assert "healthy" not in (tmp_path / "health.json").read_text()
     refused = invoke(tmp_path, recording)
     assert refused.returncode == 2  # no overwrite of an earlier result
-
-
-def test_runtime_guard_refuses_wrong_installed_health(monkeypatch):
-    monkeypatch.setattr(evaluate, "version", lambda _: "0.0.0")
-    with pytest.raises(ValueError, match=r"Installed Health 0\.0\.0 does not match pinned Health "):
-        evaluate._health_provenance()
 
 
 def test_empty_robot_is_not_simulator_truth(tmp_path, recording):

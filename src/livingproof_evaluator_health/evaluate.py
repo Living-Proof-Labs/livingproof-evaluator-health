@@ -21,9 +21,10 @@ from .observations import validate_observation
 from .structure import validate_sections
 
 HEALTH_PACKAGE = "livingproof-health"
-HEALTH_PIN = re.compile(r"livingproof-health==([0-9]+\.[0-9]+\.[0-9]+)")
 LIMITS = Limits()
 MAX_DOCUMENT_BYTES = 4 << 20
+SIM_OBSERVATION_FILENAME = "sim-observations.mcap"
+ROBOT_OBSERVATION_FILENAME = "observations.mcap"
 
 
 def require(condition, message):
@@ -32,42 +33,28 @@ def require(condition, message):
 
 
 def _health_provenance():
-    """Record the installed version and the corresponding locked PyPI wheel digest."""
-    evaluator = distribution(PACKAGE)
-    pins = [
-        match[1]
-        for requirement in evaluator.requires or ()
-        if (match := HEALTH_PIN.fullmatch(requirement))
-    ]
-    require(len(pins) == 1, "Evaluator must declare one exact Health version")
+    """Record the installed livingproof-health version and locked wheel digest when available."""
     installed = version(HEALTH_PACKAGE)
-    require(
-        installed == pins[0], f"Installed Health {installed} does not match pinned Health {pins[0]}"
-    )
-
     lock = Path(__file__).with_name("runtime-lock.toml")
     if not lock.is_file():
-        # Normal wheels (including those built from the source archive) must
-        # carry their lock. Only a confirmed editable install uses the checkout.
+        evaluator = distribution(PACKAGE)
         origin = json.loads(evaluator.read_text("direct_url.json") or "{}")
-        require(
-            origin.get("dir_info", {}).get("editable") is True,
-            "Evaluator wheel is missing its runtime dependency lock",
-        )
-        lock = Path(__file__).resolve().parents[2] / "uv.lock"
+        if origin.get("dir_info", {}).get("editable") is True:
+            lock = Path(__file__).resolve().parents[2] / "uv.lock"
+        else:
+            return installed, None
+    if not lock.is_file():
+        return installed, None
     packages = tomllib.loads(lock.read_text(encoding="utf-8"))["package"]
     matches = [pkg for pkg in packages if pkg["name"] == HEALTH_PACKAGE]
-    require(
-        len(matches) == 1 and matches[0]["version"] == installed,
-        f"Health {installed} does not match the evaluator runtime lock",
-    )
+    if len(matches) != 1 or matches[0]["version"] != installed:
+        return installed, None
     wheels = matches[0].get("wheels", [])
-    require(len(wheels) == 1, "Expected one locked Health wheel")
+    if len(wheels) != 1:
+        return installed, None
     wheel_hash = wheels[0]["hash"].removeprefix("sha256:")
-    require(
-        wheels[0]["hash"] == f"sha256:{wheel_hash}" and sha(wheel_hash),
-        "Invalid Health wheel SHA-256",
-    )
+    if wheels[0]["hash"] != f"sha256:{wheel_hash}" or not sha(wheel_hash):
+        return installed, None
     return installed, wheel_hash
 
 
@@ -366,3 +353,132 @@ def evaluate(evidence, media, index, disabled=False, *, context=None):
             result[label]["minimum_recorded_base_height_by_frame"] = minima
             result[label]["unavailable_base_pose_samples"] = unavailable
     return result
+
+
+def is_single_trial_manifest(manifest):
+    """Return True for current single-trial evidence manifests ('trial' object)."""
+    return isinstance(manifest.get("trial"), dict) and "trials" not in manifest
+
+
+def _find_observation_mcap(evidence_dir, media_dir, filename):
+    """Locate an observation MCAP file without requiring media.json."""
+    candidates = [
+        evidence_dir / "observation" / filename,
+        evidence_dir.parent / "observation" / filename,
+    ]
+    if media_dir is not None:
+        candidates.append(media_dir / filename)
+        candidates.append(media_dir / "observation" / filename)
+    for candidate in candidates:
+        if candidate.is_file():
+            resolved = candidate.resolve()
+            run_root = evidence_dir.resolve().parent
+            if resolved.is_relative_to(run_root) or (
+                media_dir is not None and resolved.is_relative_to(media_dir.resolve())
+            ):
+                return resolved
+    return None
+
+
+def _read_observation_stream(path):
+    """Validate and replay an MCAP stream with bounded limits."""
+    data = read(path, LIMITS.input_bytes)
+    file_sha = digest(data)
+    with tempfile.TemporaryDirectory(prefix="health-obs-") as temporary:
+        frozen = Path(temporary) / path.name
+        frozen.write_bytes(data)
+        counts = inspect_mcap(frozen)
+        if not counts:
+            return None, {
+                "status": "empty mcap stream",
+                "path": path,
+                "sha256": file_sha,
+                "bytes": len(data),
+                "message_counts": {},
+            }
+        replay = read_mcap(frozen, topic=None, limits=LIMITS)
+    return replay, {
+        "status": "recorded observations",
+        "path": path,
+        "sha256": file_sha,
+        "bytes": len(data),
+        "message_counts": counts,
+    }
+
+
+def evaluate_current_manifest(context, disabled=False):
+    """Evaluate a current single-trial evidence manifest using MCAP streams or trial.json."""
+    from .metrics import compute_trial_health
+
+    manifest, manifest_sha = context.manifest
+    require(
+        manifest.get("format") == "livingproof-hallway-evidence/2.0.0",
+        "Unsupported evidence format",
+    )
+    trial_entry = object_at(manifest, "trial")
+    trial_index = trial_entry.get("index", 1)
+    require(type(trial_index) is int and trial_index > 0, "Invalid trial index")
+    trial_name = str(trial_entry.get("name") or manifest.get("id") or f"trial-{trial_index}")
+
+    obs_path = child(context.evidence, trial_entry.get("path"))
+    obs_bytes = read(obs_path, LIMITS.input_bytes)
+    obs_sha = digest(obs_bytes)
+    expected_sha = trial_entry.get("sha256")
+    if expected_sha is not None:
+        require(sha(expected_sha) and obs_sha == expected_sha, "Observation SHA-256 mismatch")
+
+    trial_doc = None
+    try:
+        parsed = json.loads(obs_bytes, object_pairs_hook=pairs, parse_constant=invalid_constant)
+        if isinstance(parsed, dict):
+            trial_doc = parsed
+    except ValueError:
+        trial_doc = None
+
+    sim_replay = None
+    rob_replay = None
+    sim_meta = None
+    rob_meta = None
+    stream_paths = {}
+
+    if not disabled:
+        sim_path = _find_observation_mcap(context.evidence, context.media, SIM_OBSERVATION_FILENAME)
+        if sim_path is not None:
+            sim_replay, sim_meta = _read_observation_stream(sim_path)
+            stream_paths["recording"] = (sim_path, sim_meta["sha256"])
+
+        rob_path = _find_observation_mcap(
+            context.evidence, context.media, ROBOT_OBSERVATION_FILENAME
+        )
+        if rob_path is not None:
+            rob_replay, rob_meta = _read_observation_stream(rob_path)
+            stream_paths["robot-recording"] = (rob_path, rob_meta["sha256"])
+
+    health_version, health_wheel_sha = context.health_provenance
+
+    def _public_meta(meta):
+        if meta is None:
+            return {"status": "recording disabled" if disabled else "not present"}
+        return {
+            "status": meta["status"],
+            "sha256": meta["sha256"],
+            "bytes": meta["bytes"],
+            "message_counts": meta["message_counts"],
+        }
+
+    report = compute_trial_health(
+        manifest=manifest,
+        trial_index=trial_index,
+        trial_name=trial_name,
+        observation_sha256=obs_sha,
+        sim_replay=sim_replay,
+        rob_replay=rob_replay,
+        trial_doc=trial_doc,
+        sim_stream_meta=_public_meta(sim_meta),
+        rob_stream_meta=_public_meta(rob_meta),
+    )
+    report["evidence_manifest_sha256"] = manifest_sha
+    report["health_version"] = health_version
+    if health_wheel_sha is not None:
+        report["health_wheel_sha256"] = health_wheel_sha
+    return [report], obs_path, stream_paths

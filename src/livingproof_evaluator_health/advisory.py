@@ -12,7 +12,16 @@ import re
 from datetime import UTC, datetime
 from pathlib import Path
 
-from .evaluate import ManifestContext, child, digest, evaluate, require, sha
+from .evaluate import (
+    ManifestContext,
+    child,
+    digest,
+    evaluate,
+    evaluate_current_manifest,
+    is_single_trial_manifest,
+    require,
+    sha,
+)
 from .identity import (
     DISPLAY_NAME,
     EVALUATOR_ID,
@@ -24,6 +33,7 @@ from .identity import (
     TIER,
     package_version,
 )
+from .metrics import build_descriptor_and_advisory, render_health_markdown
 
 # Evaluator result contract (checked against the installed schema):
 # advisory.summary maxLength, advisory.details maxLength, and advisory_text.
@@ -299,8 +309,34 @@ def health_document(reports):
     return {"format": "livingproof-evaluator-health/1", "trials": reports}
 
 
-def result_document(reports, inputs, summary, details, health_sha, started, completed):
+def result_document(
+    reports,
+    inputs,
+    summary,
+    details,
+    health_sha,
+    started,
+    completed,
+    *,
+    facts=None,
+    findings=None,
+    success_copy=None,
+):
     version = package_version()
+    descriptor = {
+        "title": DISPLAY_NAME,
+        "purpose": PURPOSE,
+        "version": version,
+        "tier": TIER,
+        "icon": ICON,
+        "icon_accessible_name": DISPLAY_NAME,
+    }
+    if facts:
+        descriptor["facts"] = facts
+    if findings:
+        descriptor["findings"] = findings
+    if success_copy:
+        descriptor["success_copy"] = success_copy
     return {
         "format": RESULT_FORMAT,
         "evaluator": {
@@ -316,14 +352,7 @@ def result_document(reports, inputs, summary, details, health_sha, started, comp
             "started_at": started.strftime("%Y-%m-%dT%H:%M:%SZ"),
             "completed_at": completed.strftime("%Y-%m-%dT%H:%M:%SZ"),
         },
-        "descriptor": {
-            "title": DISPLAY_NAME,
-            "purpose": PURPOSE,
-            "version": version,
-            "tier": TIER,
-            "icon": ICON,
-            "icon_accessible_name": DISPLAY_NAME,
-        },
+        "descriptor": descriptor,
         "advisory": {
             "summary": summary,
             "details": details,
@@ -357,6 +386,46 @@ def _create(path, data):
         stream.write(data)
 
 
+def _resolve_output_paths(output):
+    """Support both --out {result_dir} (directory) and --out path/to/result.json (file)."""
+    if (output.exists() and output.is_dir()) or output.suffix != ".json":
+        result_path = output / "result.json"
+        out_dir = output
+    else:
+        result_path = output
+        out_dir = output.parent
+    details_path = out_dir / "health.json"
+    markdown_path = out_dir / "health.md"
+    require(
+        details_path.resolve() != result_path.resolve(),
+        "The result path cannot be named health.json",
+    )
+    return out_dir, result_path, details_path, markdown_path
+
+
+def _current_inputs(context, reports, obs_path, stream_paths):
+    root = _root(context.evidence, context.media)
+    inputs = [
+        _cite(
+            "evidence-manifest",
+            context.manifest_path,
+            root,
+            reports[0]["evidence_manifest_sha256"],
+        ),
+        _cite(
+            "observation",
+            obs_path,
+            root,
+            reports[0]["trial"]["observation_sha256"],
+        ),
+    ]
+    for role in ("recording", "robot-recording"):
+        if role in stream_paths:
+            path, file_sha = stream_paths[role]
+            inputs.append(_cite(role, path, root, file_sha))
+    return inputs
+
+
 def write_advisory(manifest_path, media, output, disabled=False):
     started = datetime.now(UTC)
     require(
@@ -364,6 +433,48 @@ def write_advisory(manifest_path, media, output, disabled=False):
         "Evidence manifest path must be named manifest.json",
     )
     context = ManifestContext(manifest_path.parent, media)
+    manifest, _ = context.manifest
+
+    if is_single_trial_manifest(manifest):
+        reports, obs_path, stream_paths = evaluate_current_manifest(context, disabled)
+        health_bytes = dump(health_document(reports))
+        markdown_bytes = render_health_markdown(reports).encode("utf-8")
+        presentation = build_descriptor_and_advisory(reports)
+        completed = datetime.now(UTC)
+        result = result_document(
+            reports,
+            _current_inputs(context, reports, obs_path, stream_paths),
+            presentation["summary"],
+            presentation["details"],
+            digest(health_bytes),
+            started,
+            completed,
+            facts=presentation["facts"],
+            findings=presentation["findings"],
+            success_copy=presentation["success_copy"],
+        )
+        context.verify_unchanged()
+        result_bytes = dump(result)
+        out_dir, result_path, details_path, markdown_path = _resolve_output_paths(output)
+        out_dir.mkdir(parents=True, exist_ok=True)
+        for target in (result_path, details_path, markdown_path):
+            if _occupied(target):
+                raise FileExistsError(f"Refusing to overwrite {target}")
+        _create(details_path, health_bytes)
+        try:
+            _create(markdown_path, markdown_bytes)
+            _create(result_path, result_bytes)
+        except Exception:
+            details_path.unlink(missing_ok=True)
+            markdown_path.unlink(missing_ok=True)
+            raise
+        return
+
+    # Legacy multi-trial manifest path (requires --media / media.json)
+    if media is None:
+        reason = "media disabled" if disabled else "media missing"
+        raise ValueError(f"Health was not run: {reason}.")
+
     reports = collect(context, disabled)
     health_bytes = dump(health_document(reports))
     from .criterion import text_for
@@ -387,18 +498,14 @@ def write_advisory(manifest_path, media, output, disabled=False):
     )
     context.verify_unchanged()
     result_bytes = dump(result)
-    details_path = output.parent / "health.json"
-    require(
-        details_path.resolve() != output.resolve(),
-        "The result path cannot be named health.json",
-    )
-    output.parent.mkdir(parents=True, exist_ok=True)
-    if _occupied(output) or _occupied(details_path):
-        occupied = output if _occupied(output) else details_path
+    out_dir, result_path, details_path, _markdown_path = _resolve_output_paths(output)
+    out_dir.mkdir(parents=True, exist_ok=True)
+    if _occupied(result_path) or _occupied(details_path):
+        occupied = result_path if _occupied(result_path) else details_path
         raise FileExistsError(f"Refusing to overwrite {occupied}")
     _create(details_path, health_bytes)
     try:
-        _create(output, result_bytes)
+        _create(result_path, result_bytes)
     except Exception:
         details_path.unlink(missing_ok=True)
         raise
