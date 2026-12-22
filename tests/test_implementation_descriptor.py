@@ -3,8 +3,13 @@
 
 import json
 import re
+import shutil
+import subprocess
+import tarfile
+import zipfile
 from pathlib import Path
 
+import pytest
 from jsonschema import Draft202012Validator
 from livingproof_evaluator_schema import SCHEMA_ROOT
 from referencing import Registry, Resource
@@ -111,3 +116,46 @@ def test_readme_names_the_descriptor_line():
     matches = [line for line in text.splitlines() if DESCRIPTOR_LINE in line]
     assert matches
     assert "livingproof-evaluator.json" in matches[0]
+
+
+SHIPPED_DESCRIPTOR = "livingproof_evaluator_health/livingproof-evaluator.json"
+
+
+@pytest.fixture(scope="module")
+def distributions(tmp_path_factory):
+    """Build the sdist and the wheel from it, as the release does."""
+    uv = shutil.which("uv")
+    if uv is None:
+        pytest.fail("uv is required to build the candidate distributions")
+    out = tmp_path_factory.mktemp("dist")
+    subprocess.run(
+        [uv, "build", "--out-dir", str(out)],
+        cwd=ROOT,
+        check=True,
+        capture_output=True,
+        text=True,
+        timeout=300,
+    )
+    (sdist,) = out.glob("*.tar.gz")
+    (wheel,) = out.glob("*.whl")
+    return sdist, wheel
+
+
+def test_wheel_ships_implementation_descriptor(distributions):
+    _, wheel = distributions
+    with zipfile.ZipFile(wheel) as archive:
+        assert SHIPPED_DESCRIPTOR in archive.namelist()
+        shipped = archive.read(SHIPPED_DESCRIPTOR)
+    assert json.loads(shipped) == descriptor()
+    assert shipped == DESCRIPTOR.read_bytes()
+
+
+def test_sdist_carries_implementation_descriptor_for_the_wheel_build(distributions):
+    sdist, _ = distributions
+    with tarfile.open(sdist, "r:gz") as archive:
+        members = [
+            name for name in archive.getnames() if name.endswith("/livingproof-evaluator.json")
+        ]
+        assert len(members) == 1, members
+        shipped = archive.extractfile(members[0]).read()
+    assert shipped == DESCRIPTOR.read_bytes()

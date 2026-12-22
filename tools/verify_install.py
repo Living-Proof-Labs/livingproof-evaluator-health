@@ -24,6 +24,21 @@ with tempfile.TemporaryDirectory(prefix="health-install-") as directory:
     python = str(root / "env/bin/python")
     wheel = next((root / "dist").glob("*.whl"))
     run("uv", "pip", "install", "--python", python, str(wheel), cwd=root)
+    # livingproof-verifier resolves {"package": "livingproof-evaluator-health"} from the
+    # installed distribution's files, so the clean wheel install must carry the descriptor.
+    installed_descriptor = Path(
+        run(
+            python,
+            "-c",
+            "from importlib.metadata import distribution; "
+            "print(distribution('livingproof-evaluator-health').locate_file("
+            "'livingproof_evaluator_health/livingproof-evaluator.json'))",
+            cwd=root,
+        )
+    )
+    assert installed_descriptor.is_file(), f"wheel install lacks {installed_descriptor.name}"
+    assert installed_descriptor.read_bytes() == (ROOT / "livingproof-evaluator.json").read_bytes()
+    assert json.loads(installed_descriptor.read_text())["id"] == "livingproof-health"
     cli = (python, "-m", "livingproof_evaluator_health")
     installed = run(*cli, "--version", cwd=root)
     assert installed == run(sys.executable, "-m", "livingproof_evaluator_health", "--version")
