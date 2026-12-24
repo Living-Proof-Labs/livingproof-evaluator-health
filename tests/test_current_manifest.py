@@ -256,9 +256,12 @@ def test_current_manifest_upright_pass_with_mcaps_and_result_dir(tmp_path):
     not_rec_ids = {item["id"] for item in trial["not_recorded"]}
     assert {"torque", "current", "temperature", "battery"} <= not_rec_ids
 
-    # health.md is text-only (no SVG image links)
+    # health.md links the self-contained SVG output for this trial
     md = md_path.read_text(encoding="utf-8")
-    assert "![" not in md and ".svg" not in md
+    assert "![Recorded health timeline for trial 1](health-timeline-trial-1.svg)" in md
+    svg = (out_dir / "health-timeline-trial-1.svg").read_text()
+    assert "MCAP log time" in svg and "3 of 3 timed samples recorded" in svg
+    assert "recorded fall threshold 0.5 m" in svg
     assert "fall_base_height" in md and "torque" in md
 
 

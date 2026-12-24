@@ -146,6 +146,7 @@ def test_installed_contract_preserves_height_criterion_evidence(tmp_path):
     assert "at or above 0.5 m" in advisory["summary"]
     assert "0.74814 m at 8.46 s" in advisory["details"]
     assert "574 matching samples; 0 unavailable" in advisory["details"]
+    assert "recorded fall threshold 0.5 m" in (tmp_path / "health-timeline-trial-1.svg").read_text()
     assert advisory["details_file"] == {
         "uri": "health.json",
         "sha256": hashlib.sha256((tmp_path / "health.json").read_bytes()).hexdigest(),
@@ -243,6 +244,8 @@ def test_every_trial_is_in_the_advisory_result(tmp_path):
     assert_unique_trials(document)
     for report in health["trials"]:
         index = report["trial"]["index"]
+        assert (result.parent / f"health-timeline-trial-{index}.svg").is_file()
+        assert f"(health-timeline-trial-{index}.svg)" in (result.parent / "health.md").read_text()
         token = f"{report['simulator']['sample_count']} recorded samples"
         assert f"Trial {index}" in document["advisory"]["summary"]
         assert f"Trial {index}" in document["advisory"]["details"]

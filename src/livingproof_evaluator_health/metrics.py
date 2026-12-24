@@ -217,7 +217,9 @@ def _pick_sensor(sensors: dict[str, Any], prefix: str) -> Any:
     return None
 
 
-def _snapshots_from_trial_json(trial_doc: dict[str, Any]) -> list[dict[str, Any]]:
+def _snapshots_from_trial_json(
+    trial_doc: dict[str, Any], *, recorded_time_only=False
+) -> list[dict[str, Any]]:
     """Convert trial.json observations[] into the wire snapshot shape."""
     observations = trial_doc.get("observations")
     if not isinstance(observations, list):
@@ -227,6 +229,8 @@ def _snapshots_from_trial_json(trial_doc: dict[str, Any]) -> list[dict[str, Any]
         if not isinstance(obs, dict):
             continue
         time_s = _finite(obs.get("time_s"))
+        if recorded_time_only and (time_s is None or not math.isfinite(time_s * 1e9)):
+            continue
         time_ns = round(time_s * 1_000_000_000) if time_s is not None else idx * 20_000_000
         values = obs.get("values")
         if not isinstance(values, dict):
@@ -412,6 +416,7 @@ def compute_trial_health(
     trial_doc: dict[str, Any] | None = None,
     sim_stream_meta: dict[str, Any] | None = None,
     rob_stream_meta: dict[str, Any] | None = None,
+    timeline_files: list | None = None,
 ) -> dict[str, Any]:
     """Compute honest per-trial health metrics and structured health.json payload."""
     engine = detect_engine(manifest, trial_name)
@@ -470,6 +475,28 @@ def compute_trial_health(
     availability = _merge_availability(sim_avail, rob_avail)
     primary_snaps = sim_snaps if sim_snaps else rob_snaps
     primary_source = "simulator" if sim_snaps else "robot"
+
+    if timeline_files is not None:
+        from .timeline import filename, render
+
+        chart_snapshots = primary_snaps
+        clock = "MCAP log time"
+        if primary_stream == "trial.json":
+            chart_snapshots = _snapshots_from_trial_json(trial_doc, recorded_time_only=True)
+            clock = "trial.json recorded time"
+        elif not primary_snaps:
+            clock = "no recorded clock"
+        chart_source = (
+            "Simulator observations"
+            if sim_snaps
+            else ("Robot observations" if rob_snaps else "No recorded observations")
+        )
+        timeline_files.append(
+            (
+                filename(trial_index),
+                render(trial_index, chart_snapshots, threshold_m, clock, chart_source),
+            )
+        )
 
     min_height: tuple[float, int] | None = None
     min_upright: tuple[float, int] | None = None
@@ -1221,7 +1248,7 @@ def build_descriptor_and_advisory(
 
 
 def render_health_markdown(reports: list[dict[str, Any]]) -> str:
-    """Render text-only health.md summary (no SVG image links)."""
+    """Render health.md summary and relative timeline image links."""
     lines: list[str] = [
         "# Health Observations",
         "",
@@ -1248,6 +1275,12 @@ def render_health_markdown(reports: list[dict[str, Any]]) -> str:
             )
         else:
             lines.append(f"- **Fall-height threshold:** not declared (`{threshold['source']}`)")
+        lines.append("")
+        from .timeline import filename
+
+        lines.append(
+            f"![Recorded health timeline for trial {trial['index']}]({filename(trial['index'])})"
+        )
         lines.append("")
         lines.append("| Metric | Status | Value | Time | Notes |")
         lines.append("| --- | --- | --- | --- | --- |")
