@@ -148,7 +148,7 @@ verifier-smoke = [
 
 [[package]]
 name = "livingproof-health"
-version = "1.8.1"
+version = "1.8.2"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "click" },
@@ -157,9 +157,9 @@ dependencies = [
     { name = "mcap" },
     { name = "zstandard" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/b0/b6/3f7bc33716d80f971e44d40d2576825a09a4c77635962955c16440ce9e5c/livingproof_health-1.8.1.tar.gz", hash = "sha256:f0c4bca3d03da2e49e91095a10cd7485b7f3886c3ed5a2089358cd64194ca3dc", size = 620107, upload-time = "2026-12-23T02:21:36.42Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/fc/c8/5902002c9e6033d3874bafc348599651c231e884173ea233245c7961e155/livingproof_health-1.8.2.tar.gz", hash = "sha256:70d7394ca81c769da08fb09c7eda5b00224536b1f82ad4701ffe2489159e25f9", size = 620115, upload-time = "2026-12-24T15:51:24.36Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/c7/4a/334ed7f753ab718452bf199943320896ed720f90709b46160af4c923a02e/livingproof_health-1.8.1-py3-none-any.whl", hash = "sha256:4cbe1334d025a33d1b041ed92be1c301f8495370c3861eca752fbef1fc3a6fbe", size = 34044, upload-time = "2026-12-23T02:21:35.185Z" },
+    { url = "https://files.pythonhosted.org/packages/3e/9f/b8ded87bbc29f6280b646aac3f0ed1893844847ba48e1b2a7715a54d8d15/livingproof_health-1.8.2-py3-none-any.whl", hash = "sha256:3d30ec533c3955b902e9fef88587ab55a3776367f9c9cf0bfd88abbc9a2a045f", size = 34045, upload-time = "2026-12-24T15:51:23.098Z" },
 ]
 
 [[package]]
