@@ -406,7 +406,7 @@ def _read_observation_stream(path):
     }
 
 
-def evaluate_current_manifest(context, disabled=False):
+def evaluate_current_manifest(context, disabled=False, *, timeline_files=None):
     """Evaluate a current single-trial evidence manifest using MCAP streams or trial.json."""
     from .metrics import compute_trial_health
 
@@ -476,6 +476,7 @@ def evaluate_current_manifest(context, disabled=False):
         trial_doc=trial_doc,
         sim_stream_meta=_public_meta(sim_meta),
         rob_stream_meta=_public_meta(rob_meta),
+        timeline_files=timeline_files,
     )
     report["evidence_manifest_sha256"] = manifest_sha
     report["health_version"] = health_version

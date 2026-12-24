@@ -26,8 +26,11 @@ uv run --locked python -m livingproof_evaluator_health \
   --out result.json
 ```
 
-That command follows `livingproof-evaluator.json`. It writes `result.json` and
-`health.json` in the same directory. The advisory `health.json` keeps format
+That command follows `livingproof-evaluator.json`. It writes `result.json`,
+`health.json`, `health.md`, and one `health-timeline-trial-<index>.svg` per trial
+in the same directory. SVG charts show discrete recorded height and tilt samples
+against elapsed recorded time, with the declared fall-height reference if available.
+They do not interpolate missing data or add a health verdict. The advisory `health.json` keeps format
 `livingproof-evaluator-health/1` and holds every per-trial document in
 `trials`, in manifest order. The per-trial command's own `health.json` is
 unchanged. Neither output path may already exist. Repeating with a different

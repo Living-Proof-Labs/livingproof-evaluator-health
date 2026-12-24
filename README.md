@@ -46,8 +46,12 @@ uv run --locked python -m livingproof_evaluator_health \
   velocity, peak joint velocity, peak actuator tracking error, non-foot
   contacts, sample coverage and maximum gap, and end-of-trial posture), and
   explicit `not_recorded` entries.
-- `health.md` (collected as `evaluator-output`): plain-text Markdown summary
-  of the metrics and unrecorded signals.
+- `health.md` (collected as `evaluator-output`): Markdown summary
+  of the metrics and unrecorded signals with links to per-trial timeline charts.
+- `health-timeline-trial-<index>.svg` (collected as `evaluator-output`):
+  accessible static base-height and body-tilt plots of timed observations only,
+  with the recorded fall threshold if declared. Missing measurements remain
+  not recorded, and marks are not interpolated across gaps.
 
 ### Honest reporting of unrecorded signals
 

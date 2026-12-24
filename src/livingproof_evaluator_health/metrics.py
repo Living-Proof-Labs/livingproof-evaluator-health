@@ -217,7 +217,9 @@ def _pick_sensor(sensors: dict[str, Any], prefix: str) -> Any:
     return None
 
 
-def _snapshots_from_trial_json(trial_doc: dict[str, Any]) -> list[dict[str, Any]]:
+def _snapshots_from_trial_json(
+    trial_doc: dict[str, Any], *, chart_only=False
+) -> list[dict[str, Any]]:
     """Convert trial.json observations[] into the wire snapshot shape."""
     observations = trial_doc.get("observations")
     if not isinstance(observations, list):
@@ -227,6 +229,8 @@ def _snapshots_from_trial_json(trial_doc: dict[str, Any]) -> list[dict[str, Any]
         if not isinstance(obs, dict):
             continue
         time_s = _finite(obs.get("time_s"))
+        if chart_only and (time_s is None or not math.isfinite(time_s * 1e9)):
+            continue
         time_ns = round(time_s * 1_000_000_000) if time_s is not None else idx * 20_000_000
         values = obs.get("values")
         if not isinstance(values, dict):
@@ -236,13 +240,31 @@ def _snapshots_from_trial_json(trial_doc: dict[str, Any]) -> list[dict[str, Any]
         if isinstance(base_pose, dict):
             pos = base_pose.get("position")
             ori = base_pose.get("orientation")
+            frame_default, unit_default = "world", "m"
+            if chart_only:
+                # Verifier's simulator trial records have step/time_s/values;
+                # livingproof-sim values.schema.json defines base_pose arrays
+                # in world metres with scalar-first quaternion, without frame/unit keys.
+                # Do not apply those defaults to noncanonical or ambiguous legacy shapes.
+                canonical = (
+                    type(obs.get("step")) is int
+                    and obs["step"] >= 0
+                    and isinstance(pos, list)
+                    and len(pos) == 3
+                    and isinstance(base_pose.get("quaternion"), list)
+                    and len(base_pose["quaternion"]) == 4
+                    and set(base_pose) == {"position", "quaternion"}
+                )
+                frame_default = "world" if canonical else None
+                unit_default = "m" if canonical else None
+                ori = base_pose.get("quaternion", ori)
             if isinstance(pos, (list, tuple)) and len(pos) >= 3:
                 pos = {"x": pos[0], "y": pos[1], "z": pos[2]}
             if isinstance(ori, (list, tuple)) and len(ori) == 4:
                 ori = {"w": ori[0], "x": ori[1], "y": ori[2], "z": ori[3]}
             base_pose = {
-                "frame_id": base_pose.get("frame_id", "world"),
-                "unit": base_pose.get("unit", "m"),
+                "frame_id": base_pose.get("frame_id", frame_default),
+                "unit": base_pose.get("unit", unit_default),
                 "position": pos,
                 "orientation": ori,
             }
@@ -412,6 +434,7 @@ def compute_trial_health(
     trial_doc: dict[str, Any] | None = None,
     sim_stream_meta: dict[str, Any] | None = None,
     rob_stream_meta: dict[str, Any] | None = None,
+    timeline_files: list | None = None,
 ) -> dict[str, Any]:
     """Compute honest per-trial health metrics and structured health.json payload."""
     engine = detect_engine(manifest, trial_name)
@@ -470,6 +493,28 @@ def compute_trial_health(
     availability = _merge_availability(sim_avail, rob_avail)
     primary_snaps = sim_snaps if sim_snaps else rob_snaps
     primary_source = "simulator" if sim_snaps else "robot"
+
+    if timeline_files is not None:
+        from .timeline import filename, render
+
+        chart_snapshots = primary_snaps
+        clock = "MCAP log time"
+        if primary_stream == "trial.json":
+            chart_snapshots = _snapshots_from_trial_json(trial_doc, chart_only=True)
+            clock = "trial.json recorded time"
+        elif not primary_snaps:
+            clock = "no recorded clock"
+        chart_source = (
+            "Simulator observations"
+            if sim_snaps
+            else ("Robot observations" if rob_snaps else "No recorded observations")
+        )
+        timeline_files.append(
+            (
+                filename(trial_index),
+                render(trial_index, chart_snapshots, threshold_m, clock, chart_source),
+            )
+        )
 
     min_height: tuple[float, int] | None = None
     min_upright: tuple[float, int] | None = None
@@ -1221,7 +1266,7 @@ def build_descriptor_and_advisory(
 
 
 def render_health_markdown(reports: list[dict[str, Any]]) -> str:
-    """Render text-only health.md summary (no SVG image links)."""
+    """Render health.md summary and relative timeline image links."""
     lines: list[str] = [
         "# Health Observations",
         "",
@@ -1248,6 +1293,12 @@ def render_health_markdown(reports: list[dict[str, Any]]) -> str:
             )
         else:
             lines.append(f"- **Fall-height threshold:** not declared (`{threshold['source']}`)")
+        lines.append("")
+        from .timeline import filename
+
+        lines.append(
+            f"[Recorded health timeline for trial {trial['index']}]({filename(trial['index'])}). See evaluator Outputs for the chart."
+        )
         lines.append("")
         lines.append("| Metric | Status | Value | Time | Notes |")
         lines.append("| --- | --- | --- | --- | --- |")

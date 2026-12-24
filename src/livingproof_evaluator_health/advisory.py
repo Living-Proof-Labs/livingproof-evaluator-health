@@ -480,7 +480,10 @@ def write_advisory(manifest_path, media, output, disabled=False):
     manifest, _ = context.manifest
 
     if is_single_trial_manifest(manifest):
-        reports, obs_path, stream_paths = evaluate_current_manifest(context, disabled)
+        timeline_files = []
+        reports, obs_path, stream_paths = evaluate_current_manifest(
+            context, disabled, timeline_files=timeline_files
+        )
         dynamic, snapshot_files = _dynamic(context, reports, disabled)
         health_bytes = dump(health_document(reports, dynamic))
         markdown_bytes = render_health_markdown(reports).encode("utf-8")
@@ -505,7 +508,7 @@ def write_advisory(manifest_path, media, output, disabled=False):
         for target in (result_path, details_path, markdown_path):
             if _occupied(target):
                 raise FileExistsError(f"Refusing to overwrite {target}")
-        snapshots = _write_snapshots(out_dir, snapshot_files)
+        snapshots = _write_snapshots(out_dir, [*snapshot_files, *timeline_files])
         _create(details_path, health_bytes)
         try:
             _create(markdown_path, markdown_bytes)
@@ -552,12 +555,47 @@ def write_advisory(manifest_path, media, output, disabled=False):
     if _occupied(result_path) or _occupied(details_path):
         occupied = result_path if _occupied(result_path) else details_path
         raise FileExistsError(f"Refusing to overwrite {occupied}")
-    snapshots = _write_snapshots(out_dir, snapshot_files)
+    from .criterion import resolve
+    from .metrics import resolve_fall_threshold
+    from .timeline import filename, render
+
+    timeline_files = []
+    markdown_lines = ["# Health Observations", ""]
+    for report in reports:
+        index = report["trial"]["index"]
+        threshold = resolve_fall_threshold(manifest)["value_m"]
+        if threshold is None:
+            try:
+                threshold = resolve(manifest_path, report, context)
+            except (KeyError, TypeError, ValueError, OSError):
+                pass
+        snaps = report["simulator"].get("snapshots", [])
+        timeline_files.append(
+            (
+                filename(index),
+                render(
+                    index,
+                    snaps,
+                    threshold,
+                    "MCAP log time" if snaps else "no recorded clock",
+                    "Simulator observations" if snaps else "No recorded observations",
+                ),
+            )
+        )
+        markdown_lines.append(
+            f"[Recorded health timeline for trial {index}]({filename(index)}). See evaluator Outputs for the chart."
+        )
+        markdown_lines.append("")
+    if _occupied(_markdown_path):
+        raise FileExistsError(f"Refusing to overwrite {_markdown_path}")
+    snapshots = _write_snapshots(out_dir, [*snapshot_files, *timeline_files])
     _create(details_path, health_bytes)
     try:
+        _create(_markdown_path, "\n".join(markdown_lines).encode("utf-8"))
         _create(result_path, result_bytes)
     except Exception:
         details_path.unlink(missing_ok=True)
+        _markdown_path.unlink(missing_ok=True)
         for path in snapshots:
             path.unlink(missing_ok=True)
         raise
