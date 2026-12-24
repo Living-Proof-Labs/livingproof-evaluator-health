@@ -582,7 +582,9 @@ def write_advisory(manifest_path, media, output, disabled=False):
                 ),
             )
         )
-        markdown_lines.append(f"![Recorded health timeline for trial {index}]({filename(index)})")
+        markdown_lines.append(
+            f"[Recorded health timeline for trial {index}]({filename(index)}). See evaluator Outputs for the chart."
+        )
         markdown_lines.append("")
     if _occupied(_markdown_path):
         raise FileExistsError(f"Refusing to overwrite {_markdown_path}")

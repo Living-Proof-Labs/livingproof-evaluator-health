@@ -16,9 +16,30 @@ def filename(index: int) -> str:
     return f"health-timeline-trial-{index}.svg"
 
 
+def _tilt_degrees(quat):
+    """Normalize after scaling so extreme finite quaternion norms remain safe."""
+    from .metrics import _finite
+
+    if isinstance(quat, dict):
+        quat = [quat.get(key) for key in ("w", "x", "y", "z")]
+    if not isinstance(quat, (list, tuple)) or len(quat) != 4:
+        return None
+    values = [_finite(v) for v in quat]
+    if any(v is None for v in values):
+        return None
+    scale = max(abs(v) for v in values)
+    if scale == 0:
+        return None
+    scaled = [v / scale for v in values]
+    norm = math.hypot(*scaled)
+    x, y = scaled[1] / norm, scaled[2] / norm
+    cosine = max(-1.0, min(1.0, 1.0 - 2.0 * (x * x + y * y)))
+    return math.degrees(math.acos(cosine))
+
+
 def render(index: int, snapshots, threshold, clock: str, source: str) -> bytes:
     """Do not join discrete observations or interpolate across missing samples."""
-    from .metrics import _finite, _pick_sensor, _upright_cosine_from_quat
+    from .metrics import _finite
 
     height, tilt, times = [], [], []
     frames = set()
@@ -27,7 +48,7 @@ def render(index: int, snapshots, threshold, clock: str, source: str) -> bytes:
         times.append(time_ns)
         items = snap["items"]
         pose = items.get("base_pose")
-        cosine = None
+        tilt_deg = None
         if isinstance(pose, dict):
             pos = pose.get("position")
             if isinstance(pos, dict):
@@ -36,14 +57,14 @@ def render(index: int, snapshots, threshold, clock: str, source: str) -> bytes:
                     frame = pose.get("frame_id")
                     frames.add(frame if isinstance(frame, str) else None)
                     height.append((time_ns, z))
-            cosine = _upright_cosine_from_quat(pose.get("orientation"))
-        sensors = items.get("sensors")
-        if cosine is None and isinstance(sensors, dict):
-            cosine = _upright_cosine_from_quat(_pick_sensor(sensors, "orientation"))
-        if cosine is not None and math.isfinite(cosine):
-            tilt.append((time_ns, math.degrees(math.acos(cosine))))
+            # The base pose names its frame. Generic sensor orientations are
+            # model-specific, so they cannot establish world-referenced tilt.
+            if pose.get("frame_id") == "world":
+                tilt_deg = _tilt_degrees(pose.get("orientation"))
+        if tilt_deg is not None:
+            tilt.append((time_ns, tilt_deg))
 
-    ambiguous = len(frames) > 1 or (bool(height) and not next(iter(frames)))
+    ambiguous = bool(height) and frames != {"world"}
     if ambiguous:
         height = []
     start, end = (min(times), max(times)) if times else (0, 0)
@@ -67,9 +88,10 @@ def render(index: int, snapshots, threshold, clock: str, source: str) -> bytes:
 
     elem("title", id="title").text = f"Trial {index} recorded health timeline"
     elem("desc", id="description").text = (
-        "Two separate plots: base height in metres with recorded fall threshold if available, "
+        "Two separate plots: world-Z base position in metres (not height above ground) "
+        "with recorded fall threshold if available, "
         "and body tilt in degrees. Marks represent samples only; no interpolation. "
-        "Missing measurements are not inferred."
+        "Only world-referenced base poses are plotted; missing measurements are not inferred."
     )
     elem("rect", width=WIDTH, height=500, fill="#ffffff")
     label(24, 28, f"Trial {index}: Health timeline", size=21, font_weight="bold")
@@ -144,11 +166,13 @@ def render(index: int, snapshots, threshold, clock: str, source: str) -> bytes:
         label(LEFT, bottom + 40, f"{len(points)} of {len(times)} timed samples recorded")
 
     panel(
-        "Base height (m)",
+        "Base height: world Z (m, not ground clearance)",
         height,
         90,
         threshold,
-        missing="Not recorded (mixed or unknown frames)" if ambiguous else "Not recorded",
+        missing="Not recorded (mixed, non-world or unknown frames)"
+        if ambiguous
+        else "Not recorded",
     )
     label(
         LEFT,
@@ -159,6 +183,6 @@ def render(index: int, snapshots, threshold, clock: str, source: str) -> bytes:
             else "Fall threshold not declared"
         ),
     )
-    panel("Body tilt (deg)", tilt, 310, fixed_range=(0.0, 180.0))
+    panel("Body tilt from world vertical (deg)", tilt, 310, fixed_range=(0.0, 180.0))
     label((LEFT + RIGHT) // 2, 494, "Elapsed recorded time (s)", text_anchor="middle")
     return ET.tostring(svg, encoding="utf-8", xml_declaration=False)

@@ -258,7 +258,8 @@ def test_current_manifest_upright_pass_with_mcaps_and_result_dir(tmp_path):
 
     # health.md links the self-contained SVG output for this trial
     md = md_path.read_text(encoding="utf-8")
-    assert "![Recorded health timeline for trial 1](health-timeline-trial-1.svg)" in md
+    assert "[Recorded health timeline for trial 1](health-timeline-trial-1.svg)" in md
+    assert "![" not in md and "See evaluator Outputs for the chart." in md
     svg = (out_dir / "health-timeline-trial-1.svg").read_text()
     assert "MCAP log time" in svg and "3 of 3 timed samples recorded" in svg
     assert "recorded fall threshold 0.5 m" in svg
