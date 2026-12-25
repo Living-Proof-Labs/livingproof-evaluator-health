@@ -7,7 +7,7 @@ requires-python = ">=3.12,<3.13"
 license = "Apache-2.0"
 dependencies = [
   "livingproof-health>=1.8.0",
-  "livingproof-common==1.2.33",
+  "livingproof-common==1.2.34",
 ]
 
 [tool.hatch.build.targets.sdist]
