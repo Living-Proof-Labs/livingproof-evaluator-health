@@ -182,7 +182,7 @@ jobs:
         working-directory: dist
         run: sha256sum --check --strict SHA256SUMS
       - name: Publish the immutable release and verify anonymous downloads
-        uses: Living-Proof-Labs/collaboration-guidelines/.github/actions/publish-draft-release@aeb0a9d876ac7ccca6605807b20fbcc129ef94a3 # v10.0.63
+        uses: Living-Proof-Labs/collaboration-guidelines/.github/actions/publish-draft-release@e84ec0c0542cbb7519607ec4d3dcd440697f3cfe # v10.0.64
         with:
           tag: ${{ needs.release.outputs.git-tag }}
           asset-policy: strict
