@@ -88,11 +88,11 @@ wheels = [
 
 [[package]]
 name = "livingproof-common"
-version = "1.2.40"
+version = "1.2.41"
 source = { registry = "https://pypi.org/simple" }
-sdist = { url = "https://files.pythonhosted.org/packages/51/74/3ab0430de08a3955121c201fa3213fd78d898911cf07327df7e0002d01f9/livingproof_common-1.2.40.tar.gz", hash = "sha256:3e8a494df0c0dcfbef46e90b0be051df4cacff530fa71b86d9e0de28a4c1ab9e", size = 157420, upload-time = "2026-12-28T02:25:05.248Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/67/c9/ba58b6856c9e407922d0987226b85a53c3836529fe7d551b3a437b88606f/livingproof_common-1.2.41.tar.gz", hash = "sha256:1d38ef05c464e65f6be6acfbe70ae15804c4514c5625552e1585cf33cb70f596", size = 157418, upload-time = "2026-12-29T02:19:30.178Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/00/4a/bdf16178b1a82d8d6ba27a5b18e1ae365dce40c5af3854394412f32d48f3/livingproof_common-1.2.40-py3-none-any.whl", hash = "sha256:9480c894f29e2812bcc08d955e4f79e72f6e12d52cf4fb9ec9f140f71caf6f40", size = 10214, upload-time = "2026-12-28T02:25:04.035Z" },
+    { url = "https://files.pythonhosted.org/packages/b4/f9/e360e87ae1977c66a8b04c12fd82b0b17d20d508a78aad54e500d037b47f/livingproof_common-1.2.41-py3-none-any.whl", hash = "sha256:facb69dd01b5d5949fee5a2382289db846b82dc23de0eca2bf6ba504edd1c0cd", size = 10213, upload-time = "2026-12-29T02:19:29.185Z" },
 ]
 
 [[package]]
@@ -129,7 +129,7 @@ verifier-smoke = [
 
 [package.metadata]
 requires-dist = [
-    { name = "livingproof-common", specifier = "==1.2.40" },
+    { name = "livingproof-common", specifier = "==1.2.41" },
     { name = "livingproof-health", specifier = ">=1.8.0" },
 ]
 
