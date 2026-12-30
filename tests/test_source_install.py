@@ -13,19 +13,22 @@ _TRANSIENT_NETWORK_MARKERS = (
     "failed to connect",
     "could not resolve host",
     "temporary failure in name resolution",
-    "connection timed out",
-    "operation timed out",
     "timed out",
+    "operation too slow",
     "connection reset",
+    "connection refused",
     "network is unreachable",
     "unexpected disconnect",
     "early eof",
+    "recv failure",
     "error sending request for url",
     "tls handshake",
     "ssl connect",
+    "500 internal server error",
     "502 bad gateway",
     "503 service unavailable",
     "504 gateway timeout",
+    "http 500",
     "http 502",
     "http 503",
     "http 504",
@@ -101,6 +104,14 @@ def test_released_source_install_retries_transient_network_failure(monkeypatch, 
                 stderr="fatal: unable to access 'https://github.com/...': "
                 "Failed to connect to github.com port 443 after 136185 ms: Couldn't connect to server",
             )
+        if len(calls) == 2:
+            return subprocess.CompletedProcess(
+                cmd,
+                128,
+                stdout="",
+                stderr="error: RPC failed; curl 28 Operation too slow. "
+                "Less than 1000 bytes/sec transferred the last 30 seconds",
+            )
         return subprocess.CompletedProcess(cmd, 0, stdout="ok", stderr="")
 
     monkeypatch.setattr(subprocess, "run", fake_run)
@@ -108,10 +119,10 @@ def test_released_source_install_retries_transient_network_failure(monkeypatch, 
 
     result, work_dir = _run_released_source_install("echo hi", tmp_path, {}, retry_delay_s=1.5)
     assert result.returncode == 0
-    assert len(calls) == 2
-    assert calls[0] != calls[1]
-    assert work_dir == calls[1]
-    assert sleeps == [1.5]
+    assert len(calls) == 3
+    assert len(set(calls)) == 3
+    assert work_dir == calls[2]
+    assert sleeps == [1.5, 3.0]
 
 
 def test_released_source_install_retries_timeout_then_succeeds(monkeypatch, tmp_path):
@@ -132,6 +143,52 @@ def test_released_source_install_retries_timeout_then_succeeds(monkeypatch, tmp_
     assert len(calls) == 2
     assert work_dir == calls[1]
     assert sleeps == [1.0]
+
+
+def test_released_source_install_exhausts_transient_network_retries(monkeypatch, tmp_path):
+    calls: list[Path] = []
+    sleeps: list[float] = []
+
+    def fake_run(cmd, *, cwd, env, capture_output, text, timeout, check):
+        calls.append(cwd)
+        return subprocess.CompletedProcess(
+            cmd,
+            1,
+            stdout="",
+            stderr="Operation too slow. Less than 1000 bytes/sec transferred the last 30 seconds",
+        )
+
+    monkeypatch.setattr(subprocess, "run", fake_run)
+    monkeypatch.setattr(time, "sleep", sleeps.append)
+
+    result, work_dir = _run_released_source_install(
+        "echo hi", tmp_path, {}, max_attempts=3, retry_delay_s=1.0
+    )
+    assert result.returncode == 1
+    assert len(calls) == 3
+    assert work_dir == calls[-1]
+    assert sleeps == [1.0, 2.0]
+
+
+def test_released_source_install_reraises_timeout_after_max_attempts(monkeypatch, tmp_path):
+    calls: list[Path] = []
+    sleeps: list[float] = []
+
+    def fake_run(cmd, *, cwd, env, capture_output, text, timeout, check):
+        calls.append(cwd)
+        raise subprocess.TimeoutExpired(cmd, timeout)
+
+    monkeypatch.setattr(subprocess, "run", fake_run)
+    monkeypatch.setattr(time, "sleep", sleeps.append)
+
+    import pytest
+
+    with pytest.raises(subprocess.TimeoutExpired):
+        _run_released_source_install(
+            "echo hi", tmp_path, {}, max_attempts=3, attempt_timeout=15, retry_delay_s=1.0
+        )
+    assert len(calls) == 3
+    assert sleeps == [1.0, 2.0]
 
 
 def test_released_source_install_does_not_retry_non_network_failure(monkeypatch, tmp_path):
