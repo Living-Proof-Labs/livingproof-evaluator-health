@@ -1,0 +1,312 @@
+{
+  "format": "livingproof-host-health/1",
+  "clock": "mcap-log-time",
+  "sampling_interval_s": 0.5,
+  "samples": [
+    {
+      "time_ns": "0",
+      "phase": "start",
+      "wall_time_ns": "1798566393453764520",
+      "memory_percent": 8.02,
+      "disk_percent": 42.24,
+      "disk_free_bytes": 89458102272
+    },
+    {
+      "time_ns": "167312570",
+      "phase": "periodic",
+      "wall_time_ns": "1798566393954114421",
+      "cpu_percent": 44.28,
+      "memory_percent": 9.96,
+      "disk_percent": 42.24,
+      "disk_free_bytes": 89458098176
+    },
+    {
+      "time_ns": "334658259",
+      "phase": "periodic",
+      "wall_time_ns": "1798566394454561633",
+      "cpu_percent": 42.5,
+      "memory_percent": 10.41,
+      "disk_percent": 42.24,
+      "disk_free_bytes": 89457987584
+    },
+    {
+      "time_ns": "502068332",
+      "phase": "periodic",
+      "wall_time_ns": "1798566394955201202",
+      "cpu_percent": 74.24,
+      "memory_percent": 10.33,
+      "disk_percent": 42.24,
+      "disk_free_bytes": 89457987584
+    },
+    {
+      "time_ns": "669601932",
+      "phase": "periodic",
+      "wall_time_ns": "1798566395456210721",
+      "cpu_percent": 72.5,
+      "memory_percent": 10.33,
+      "disk_percent": 42.24,
+      "disk_free_bytes": 89457987584
+    },
+    {
+      "time_ns": "836951606",
+      "phase": "periodic",
+      "wall_time_ns": "1798566395956670121",
+      "cpu_percent": 72.86,
+      "memory_percent": 10.28,
+      "disk_percent": 42.24,
+      "disk_free_bytes": 89457987584
+    },
+    {
+      "time_ns": "1004320895",
+      "phase": "periodic",
+      "wall_time_ns": "1798566396457187858",
+      "cpu_percent": 73.5,
+      "memory_percent": 10.28,
+      "disk_percent": 42.24,
+      "disk_free_bytes": 89457987584
+    },
+    {
+      "time_ns": "1171843253",
+      "phase": "periodic",
+      "wall_time_ns": "1798566396958163797",
+      "cpu_percent": 74.5,
+      "memory_percent": 10.33,
+      "disk_percent": 42.24,
+      "disk_free_bytes": 89457987584
+    },
+    {
+      "time_ns": "1339162879",
+      "phase": "periodic",
+      "wall_time_ns": "1798566397458533027",
+      "cpu_percent": 71.36,
+      "memory_percent": 10.33,
+      "disk_percent": 42.24,
+      "disk_free_bytes": 89458003968
+    },
+    {
+      "time_ns": "1506492656",
+      "phase": "periodic",
+      "wall_time_ns": "1798566397958933084",
+      "cpu_percent": 74.37,
+      "memory_percent": 10.3,
+      "disk_percent": 42.24,
+      "disk_free_bytes": 89458003968
+    },
+    {
+      "time_ns": "1673822548",
+      "phase": "periodic",
+      "wall_time_ns": "1798566398459333142",
+      "cpu_percent": 74.75,
+      "memory_percent": 10.32,
+      "disk_percent": 42.24,
+      "disk_free_bytes": 89458003968
+    },
+    {
+      "time_ns": "1841312903",
+      "phase": "periodic",
+      "wall_time_ns": "1798566398960213709",
+      "cpu_percent": 75.0,
+      "memory_percent": 10.31,
+      "disk_percent": 42.24,
+      "disk_free_bytes": 89458003968
+    },
+    {
+      "time_ns": "2008670022",
+      "phase": "periodic",
+      "wall_time_ns": "1798566399460695472",
+      "cpu_percent": 73.74,
+      "memory_percent": 10.31,
+      "disk_percent": 42.24,
+      "disk_free_bytes": 89458003968
+    },
+    {
+      "time_ns": "2176040418",
+      "phase": "periodic",
+      "wall_time_ns": "1798566399961216418",
+      "cpu_percent": 75.38,
+      "memory_percent": 10.19,
+      "disk_percent": 42.24,
+      "disk_free_bytes": 89458003968
+    },
+    {
+      "time_ns": "2343379016",
+      "phase": "periodic",
+      "wall_time_ns": "1798566400461642534",
+      "cpu_percent": 73.23,
+      "memory_percent": 10.19,
+      "disk_percent": 42.24,
+      "disk_free_bytes": 89458003968
+    },
+    {
+      "time_ns": "2510687477",
+      "phase": "periodic",
+      "wall_time_ns": "1798566400961979045",
+      "cpu_percent": 75.13,
+      "memory_percent": 10.06,
+      "disk_percent": 42.24,
+      "disk_free_bytes": 89458003968
+    },
+    {
+      "time_ns": "2678031631",
+      "phase": "periodic",
+      "wall_time_ns": "1798566401462421336",
+      "cpu_percent": 75.0,
+      "memory_percent": 10.06,
+      "disk_percent": 42.24,
+      "disk_free_bytes": 89458003968
+    },
+    {
+      "time_ns": "2845490103",
+      "phase": "periodic",
+      "wall_time_ns": "1798566401963206375",
+      "cpu_percent": 74.37,
+      "memory_percent": 9.99,
+      "disk_percent": 42.24,
+      "disk_free_bytes": 89458003968
+    },
+    {
+      "time_ns": "3012836103",
+      "phase": "periodic",
+      "wall_time_ns": "1798566402463655164",
+      "cpu_percent": 75.88,
+      "memory_percent": 9.99,
+      "disk_percent": 42.24,
+      "disk_free_bytes": 89458003968
+    },
+    {
+      "time_ns": "3180429083",
+      "phase": "periodic",
+      "wall_time_ns": "1798566402964841571",
+      "cpu_percent": 74.87,
+      "memory_percent": 9.84,
+      "disk_percent": 42.24,
+      "disk_free_bytes": 89458003968
+    },
+    {
+      "time_ns": "3348086316",
+      "phase": "periodic",
+      "wall_time_ns": "1798566403466221316",
+      "cpu_percent": 74.5,
+      "memory_percent": 9.84,
+      "disk_percent": 42.24,
+      "disk_free_bytes": 89458003968
+    },
+    {
+      "time_ns": "3515430052",
+      "phase": "periodic",
+      "wall_time_ns": "1798566403966662964",
+      "cpu_percent": 75.88,
+      "memory_percent": 9.75,
+      "disk_percent": 42.24,
+      "disk_free_bytes": 89458003968
+    },
+    {
+      "time_ns": "3682779520",
+      "phase": "periodic",
+      "wall_time_ns": "1798566404467121538",
+      "cpu_percent": 74.24,
+      "memory_percent": 9.75,
+      "disk_percent": 42.24,
+      "disk_free_bytes": 89458003968
+    },
+    {
+      "time_ns": "3850133778",
+      "phase": "periodic",
+      "wall_time_ns": "1798566404967594593",
+      "cpu_percent": 75.25,
+      "memory_percent": 9.68,
+      "disk_percent": 42.24,
+      "disk_free_bytes": 89458003968
+    },
+    {
+      "time_ns": "4017471451",
+      "phase": "periodic",
+      "wall_time_ns": "1798566405468017804",
+      "cpu_percent": 73.37,
+      "memory_percent": 9.68,
+      "disk_percent": 42.24,
+      "disk_free_bytes": 89458003968
+    },
+    {
+      "time_ns": "4185066305",
+      "phase": "periodic",
+      "wall_time_ns": "1798566405969210420",
+      "cpu_percent": 76.5,
+      "memory_percent": 9.61,
+      "disk_percent": 42.24,
+      "disk_free_bytes": 89458003968
+    },
+    {
+      "time_ns": "4352412171",
+      "phase": "periodic",
+      "wall_time_ns": "1798566406469659214",
+      "cpu_percent": 74.87,
+      "memory_percent": 9.61,
+      "disk_percent": 42.24,
+      "disk_free_bytes": 89458003968
+    },
+    {
+      "time_ns": "4519755149",
+      "phase": "periodic",
+      "wall_time_ns": "1798566406970097607",
+      "cpu_percent": 74.5,
+      "memory_percent": 9.56,
+      "disk_percent": 42.24,
+      "disk_free_bytes": 89458003968
+    },
+    {
+      "time_ns": "4687166368",
+      "phase": "periodic",
+      "wall_time_ns": "1798566407470741374",
+      "cpu_percent": 74.5,
+      "memory_percent": 9.56,
+      "disk_percent": 42.24,
+      "disk_free_bytes": 89458003968
+    },
+    {
+      "time_ns": "4854520049",
+      "phase": "periodic",
+      "wall_time_ns": "1798566407971212836",
+      "cpu_percent": 75.25,
+      "memory_percent": 9.51,
+      "disk_percent": 42.24,
+      "disk_free_bytes": 89458003968
+    },
+    {
+      "time_ns": "5022136478",
+      "phase": "periodic",
+      "wall_time_ns": "1798566408472469714",
+      "cpu_percent": 74.75,
+      "memory_percent": 9.52,
+      "disk_percent": 42.24,
+      "disk_free_bytes": 89458003968
+    },
+    {
+      "time_ns": "5189497268",
+      "phase": "periodic",
+      "wall_time_ns": "1798566408972962698",
+      "cpu_percent": 76.62,
+      "memory_percent": 9.47,
+      "disk_percent": 42.24,
+      "disk_free_bytes": 89458003968
+    },
+    {
+      "time_ns": "5357061818",
+      "phase": "periodic",
+      "wall_time_ns": "1798566409474064572",
+      "cpu_percent": 67.5,
+      "memory_percent": 9.47,
+      "disk_percent": 42.24,
+      "disk_free_bytes": 89458003968
+    },
+    {
+      "time_ns": "5520000000",
+      "phase": "end",
+      "wall_time_ns": "1798566409961330667",
+      "cpu_percent": 61.46,
+      "memory_percent": 8.28,
+      "disk_percent": 42.24,
+      "disk_free_bytes": 89457807360
+    }
+  ]
+}

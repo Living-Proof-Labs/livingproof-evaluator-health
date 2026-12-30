@@ -166,9 +166,9 @@ invoke the host Docker wrappers recursively.
 
 The PR's **Documentation** workflow builds the exact PR head and uploads
 `docs-SOURCE_SHA`, retained for 14 days. Download and extract it, then inspect its
-index and Version and source page. PR previews have no live public URL and use a
-unique shared candidate version. The evaluator release remains active, but
-production manual deployment is paused. See the
+index and Version and source page, including the Health reports under
+`reports/`. Pull request previews use a unique shared candidate version. Each
+release publishes the manual and freshly built Health reports. See the
 [publication gate](verification.md#publication-gate) for the distinction.
 
 ## Recorded base height against a scenario criterion

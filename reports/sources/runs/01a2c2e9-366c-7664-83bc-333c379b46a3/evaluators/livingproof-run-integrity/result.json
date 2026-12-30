@@ -1,0 +1,202 @@
+{
+  "format": "livingproof-evaluator-result/2.0.0",
+  "evaluator": {
+    "id": "livingproof-run-integrity",
+    "version": "3.2.6",
+    "execution": "deterministic",
+    "display_name": "Run Integrity",
+    "publisher": "Living Proof Labs",
+    "icon": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\" fill=\"none\"><rect x=\"3.5\" y=\"4.5\" width=\"17\" height=\"15\" rx=\"3.5\" stroke=\"currentColor\" stroke-width=\"2\"/><path d=\"M6.5 12.5h3l1.2-3 2.2 7 1.6-4H17.5\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/></svg>"
+  },
+  "inputs": [
+    {
+      "role": "manifest",
+      "uri": "manifest.json",
+      "sha256": "ef1e49e127a11f398aa40cff96f9d405f67cc360dec2d87533b8696cdf315d16"
+    },
+    {
+      "role": "observations",
+      "uri": "trials/walk-hallway-watertight-doorway-playground-booster-t1-hfb80d0df/trial.json",
+      "sha256": "5a65f821561564e91e7602539454a9ec70e4cc4dd722d5490f0b4680202094a1"
+    }
+  ],
+  "timestamps": {
+    "started_at": "2026-12-29T17:46:50Z",
+    "completed_at": "2026-12-29T17:46:50Z"
+  },
+  "integrity": {
+    "run": {
+      "id": "run",
+      "test_system_status": "COMPLETED",
+      "success": true,
+      "percentage": 100.0,
+      "summary": "The trial ran to the end and stopped early after a live verdict settled (allowed by plan); no recording was provided to check."
+    },
+    "trials": [
+      {
+        "id": "walk-hallway-watertight-doorway-playground-booster-t1-hfb80d0df",
+        "test_system_status": "COMPLETED",
+        "success": true,
+        "percentage": 100
+      }
+    ],
+    "checks": [
+      {
+        "id": "completeness",
+        "version": "1.1.0",
+        "applicable": true,
+        "success": true,
+        "percentage": 100.0,
+        "findings": [],
+        "title": "Trial evidence is complete",
+        "description": "Checks that every planned trial finished and wrote its observation and recording files.",
+        "summary": "The trial has its observation file."
+      },
+      {
+        "id": "pins",
+        "version": "1.1.0",
+        "applicable": false,
+        "success": true,
+        "findings": [],
+        "not_checked": [
+          {
+            "subject": "specs",
+            "reason": "not-declared"
+          },
+          {
+            "subject": "runner",
+            "reason": "not-declared"
+          },
+          {
+            "subject": "verifier",
+            "reason": "not-declared"
+          },
+          {
+            "subject": "world",
+            "reason": "not-declared"
+          },
+          {
+            "subject": "configuration",
+            "reason": "not-declared"
+          }
+        ],
+        "title": "Runner, world and settings match the lock",
+        "description": "Checks that recorded pin digests for specs, runner, verifier, world, and settings match the verification lock.",
+        "summary": "Not checked: no pin digests were declared in both the manifest and lock."
+      },
+      {
+        "id": "plan-conformance",
+        "version": "1.2.0",
+        "applicable": false,
+        "success": true,
+        "findings": [],
+        "not_checked": [
+          {
+            "subject": "lock-command-speed",
+            "reason": "not-declared"
+          }
+        ],
+        "title": "Plan conforms to the lock",
+        "description": "Checks that the plan's command speed matches the verification lock.",
+        "summary": "Not checked: the plan or the lock records no command speed."
+      },
+      {
+        "id": "termination",
+        "version": "1.1.0",
+        "applicable": true,
+        "success": true,
+        "percentage": 100.0,
+        "findings": [],
+        "referrals": [],
+        "title": "Trials ended for allowed reasons",
+        "description": "Checks that every trial that finished stopped for a reason the plan allows.",
+        "summary": "Every trial that ended on its own stopped for a reason the plan allows."
+      },
+      {
+        "id": "recording",
+        "version": "1.2.0",
+        "applicable": false,
+        "success": true,
+        "findings": [],
+        "not_checked": [],
+        "title": "Recordings are usable",
+        "description": "Checks that every required channel recorded messages without gaps over the limit or backwards timestamps.",
+        "summary": "Not checked: no recording directory was provided."
+      }
+    ]
+  },
+  "descriptor": {
+    "title": "Run Integrity",
+    "purpose": "Judges whether the run and the test system can be trusted.",
+    "version": "3.2.6",
+    "kind": "Test system",
+    "source": "Living Proof Labs",
+    "tier": "test_system_status",
+    "icon": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\" fill=\"none\"><rect x=\"3.5\" y=\"4.5\" width=\"17\" height=\"15\" rx=\"3.5\" stroke=\"currentColor\" stroke-width=\"2\"/><path d=\"M6.5 12.5h3l1.2-3 2.2 7 1.6-4H17.5\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/></svg>",
+    "icon_accessible_name": "Run Integrity",
+    "success_copy": "The trial has its observation file. Every trial that ended on its own stopped for a reason the plan allows.",
+    "facts": [
+      {
+        "state": "passed",
+        "label": "Trial evidence is complete",
+        "detail": "The trial has its observation file."
+      },
+      {
+        "state": "passed",
+        "label": "Trials ended for allowed reasons",
+        "detail": "Every trial that ended on its own stopped for a reason the plan allows."
+      },
+      {
+        "state": "not_checked",
+        "label": "Runner, world and settings match the lock",
+        "detail": "Nothing in this run applied to it."
+      },
+      {
+        "state": "not_checked",
+        "label": "Spec files",
+        "detail": "The lock does not declare its spec files, so they could not be compared with the lock."
+      },
+      {
+        "state": "not_checked",
+        "label": "Runner",
+        "detail": "The lock does not declare its runner, so it could not be compared with the lock."
+      },
+      {
+        "state": "not_checked",
+        "label": "Verifier",
+        "detail": "The lock does not declare its verifier, so it could not be compared with the lock."
+      },
+      {
+        "state": "not_checked",
+        "label": "World",
+        "detail": "The lock does not declare its world, so it could not be compared with the lock."
+      },
+      {
+        "state": "not_checked",
+        "label": "Configuration",
+        "detail": "The lock does not declare its configuration, so it could not be compared with the lock."
+      },
+      {
+        "state": "not_checked",
+        "label": "Trials match the plan",
+        "detail": "The plan or the lock records no command speed."
+      },
+      {
+        "state": "not_checked",
+        "label": "Command speed against the lock",
+        "detail": "The plan or the lock does not record a command speed, so there was nothing to compare."
+      },
+      {
+        "state": "not_checked",
+        "label": "Recordings are usable",
+        "detail": "Nothing in this run applied to it."
+      },
+      {
+        "state": "setting",
+        "label": "Stop reasons allowed",
+        "detail": "time-limit, mission-done, left-world, adapter-or-scenario-done, verdict-settled. simulation-broken is never allowed.",
+        "default": true
+      }
+    ]
+  }
+}

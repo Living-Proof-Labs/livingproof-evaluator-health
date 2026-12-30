@@ -1,0 +1,22 @@
+{
+  "review": {
+    "dry_run": "false",
+    "run_id": "01a2c2e9-366c-7664-83bc-333c379b46a3",
+    "run_sha256": "d117dfa0a8f9edc0a8d0c55a8ae7c4cf41a34501737e32edf10fc38cc54dcf0a",
+    "request_id": "review-dot-01a2c2e9-366c-20261229T2012Z",
+    "verdict": "FAIL",
+    "rationale": "FAIL (simulation only). Both checksum-verified MCAPs decoded: /sim/observation 277 samples from 0\u20135.52 s, max gap 20 ms; /robot/observation 277 messages to 5.50 s, 276 nonempty actuator-target updates. For the 0.30 m coaming, the base crossed the far face (+0.05 m) at 5.38 s (x=0.0574 m), but contact began at 4.48 s (93 records across 35 ticks; max depth 4.96 mm), and the base dropped to 0.4208 m below the 0.44 m threshold with 100.93\u00b0 tilt at 5.52 s. Sampled frames of the 5.56 s WebM corroborate the tip at the doorway; the unnamed contact partner prevents exact body-part attribution. Lateral deviation 0.1213 m < 0.4795 m; no jamb/wall contact. Exit x=3 m was not reached; the trial settled early before 49 s, so timing remains INCONCLUSIVE, not a timeout. Run Integrity PASS reflects allowed termination, with recording continuity/pin/command-speed checks not applicable; the two MCAPs were independently checked. Health is advisory and corroborates posture/contact; no torque/current/temperature/battery evidence. AI Agent is instructional. This supports the deterministic FAIL, not a hardware claim.",
+    "assisting_client": "dot"
+  },
+  "accepted_by": {
+    "format": "livingproof-accepted-review/2",
+    "repository": "Living-Proof-Labs/release-qualification",
+    "workflow": ".github/workflows/submit-review.yml",
+    "workflow_run_id": "52632876157",
+    "actor": "keel-agent-lpl",
+    "actor_id": "356439026",
+    "accepted_at": "2026-12-29T23:02:28.398026+00:00",
+    "payload_sha256": "eacf82ecf7b88d7f2f307a2efb3fb71a0b20ab5c0e18b76902f585b5534f5631"
+  },
+  "source_run_sha256": "d117dfa0a8f9edc0a8d0c55a8ae7c4cf41a34501737e32edf10fc38cc54dcf0a"
+}

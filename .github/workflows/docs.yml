@@ -70,6 +70,13 @@ jobs:
           -e CANDIDATE_COMMIT -e PR_NUMBER -e GITHUB_RUN_NUMBER -e GITHUB_RUN_ATTEMPT
           -e GITHUB_RUN_ID task -t Taskfile.runtime.yml docs:build
       - run: bash tools/tooling task -t Taskfile.runtime.yml docs:verify
+      - name: Install the current Reporter and the robot health adapters
+        run: >-
+          bash tools/tooling uv pip install --python .docker-venv/bin/python
+          'livingproof-reporter==5.16.11' 'livingproof-verifier==20.19.10' 'livingproof-booster-t1' 'livingproof-unitree-g1'
+          'livingproof-unitree-go1'
+      - name: Build the Health demonstration reports for review
+        run: bash tools/tooling uv run --locked --no-sync --no-python-downloads python tools/docs/demo_reports.py artifacts/site/reports
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         id: preview
         with:
@@ -83,6 +90,20 @@ jobs:
         with:
           name: repository-manual-preview-${{ github.event.pull_request.number }}
           path: artifacts/site
+          retention-days: 14
+          if-no-files-found: error
+      - name: Package the PR preview site for Pages previews
+        if: github.event_name == 'pull_request'
+        run: |
+          set -euo pipefail
+          tar --dereference --hard-dereference -C artifacts/site \
+            -cf "${RUNNER_TEMP}/pr-preview.tar" .
+      - name: Upload the PR preview site for Pages previews
+        if: github.event_name == 'pull_request'
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: pr-preview-site
+          path: ${{ runner.temp }}/pr-preview.tar
           retention-days: 14
           if-no-files-found: error
       - name: Link review artifact
@@ -222,10 +243,10 @@ jobs:
           source-event: verify-attempt
   production:
     needs: [release, assemble]
-    # Paused: this job still needs artifacts from the retired Reports Action. See #45.
-    if: ${{ false }}
-    outputs:
-      history-cutoff: ${{ steps.history.outputs.cutoff }}
+    # Publishes the released manual with freshly built Health demonstration reports (#404).
+    if: >-
+      !cancelled() && needs.release.result == 'success' && needs.assemble.result == 'success' &&
+      github.event_name == 'workflow_run' && github.ref == 'refs/heads/main' && github.ref_protected
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     permissions:
@@ -301,45 +322,29 @@ jobs:
           bash tools/tooling -e DOCS_KIND -e MANUAL_VERSION -e RELEASE_VERSION -e RELEASE_TAG
           -e RELEASE_COMMIT task -t Taskfile.runtime.yml docs:build
       - run: bash tools/tooling task -t Taskfile.runtime.yml docs:verify
-      - name: Verify and stage the released main consumer artifacts
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: python3 tools/docs/reports.py stage artifacts/published-consumer
-      # Use the same released history verifier as the site action below.
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
-        with:
-          repository: Living-Proof-Labs/verification-reports-action
-          ref: eccf43c4320415819b999fa626e3d33b1253600f # v6.2.8
-          path: artifacts/history-action
-          sparse-checkout: src
-          persist-credentials: false
-      - name: Admit only the verified legacy Health report if native history is unavailable
-        id: history
-        env:
-          GH_TOKEN: ${{ github.token }}
-          PYTHONPATH: artifacts/history-action/src
-        run: python3 tools/docs/legacy_health_history.py prepare
-      - name: Build the public reports section with the released site action
-        uses: Living-Proof-Labs/verification-reports-action/site@581960fd5fc61380801d1101023d97040f4c7e92 # v6.3.8
-        with:
-          runs-dir: artifacts/published-consumer/report
-          output-dir: artifacts/reports-site/reports
-          evaluators: Living-Proof-Labs/livingproof-evaluator-health@${{ needs.release.outputs.commit }}/livingproof-evaluator.json
-          site-url: https://docs.livingprooflabs.com/livingproof-evaluator-health/
-          restore-history: ${{ steps.history.outputs.restore }}
-          upload-artifact: 'false'
-      - name: Require the original report and live baseline to remain exact
-        if: steps.history.outputs.restore == 'false'
-        env:
-          GH_TOKEN: ${{ github.token }}
-          PYTHONPATH: artifacts/history-action/src
-        run: python3 tools/docs/legacy_health_history.py check
-      - name: Attach verified reports to the released manual
-        run: python3 tools/docs/reports.py attach artifacts/site artifacts/reports-site/reports artifacts/published-consumer/publication.json
+      - name: Install the current Reporter and the robot health adapters
+        run: >-
+          bash tools/tooling uv pip install --python .docker-venv/bin/python
+          'livingproof-reporter==5.16.11' 'livingproof-verifier==20.19.10' 'livingproof-booster-t1' 'livingproof-unitree-g1'
+          'livingproof-unitree-go1'
+      - name: Build the Health demonstration reports with the released Health evaluator
+        run: bash tools/tooling uv run --locked --no-sync --no-python-downloads python tools/docs/demo_reports.py artifacts/site/reports
       - uses: actions/upload-pages-artifact@56afc609e74202658d3ffba0e8f6dda462b719fa # v3.0.1
         with:
           name: github-pages-${{ github.run_attempt }}
           path: artifacts/site
+      - name: Package the release Pages bundle that PR previews restore
+        run: |
+          set -euo pipefail
+          mkdir -p "${RUNNER_TEMP}/release-bundle"
+          tar --dereference --hard-dereference -C artifacts/site \
+            -cf "${RUNNER_TEMP}/release-bundle/artifact.tar" .
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: github-pages-${{ needs.release.outputs.git-tag }}-${{ needs.release.outputs.commit }}-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/release-bundle/artifact.tar
+          retention-days: 90
+          if-no-files-found: error
   deploy:
     needs: [release, production]
     if: ${{ !cancelled() && needs.production.result == 'success' && github.event_name == 'workflow_run' && github.ref == 'refs/heads/main' }}
@@ -362,7 +367,6 @@ jobs:
       RELEASE_VERSION: ${{ needs.release.outputs.version }}
       RELEASE_TAG: ${{ needs.release.outputs.git-tag }}
       RELEASE_COMMIT: ${{ needs.release.outputs.commit }}
-      RECOVERY_CUTOFF: ${{ needs.production.outputs.history-cutoff }}
     steps:
       - name: Require published release at current protected main
         env:

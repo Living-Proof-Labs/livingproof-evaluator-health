@@ -33,18 +33,21 @@ This says nothing about between-sample behavior or physical robot health.
 The [version and source](version.md) page identifies this build. Current source
 and PR previews can be newer than the live manual. To check what is deployed,
 read the public [build identity](https://docs.livingprooflabs.com/livingproof-evaluator-health/build.json).
-See [#45](https://github.com/Living-Proof-Labs/livingproof-evaluator-health/issues/45)
-for the publication pause.
+Each release publishes the manual together with the Health reports.
 
 ## Reports
 
-[Open the archived Health report](https://docs.livingprooflabs.com/livingproof-evaluator-health/reports/).
-It shows one public G1 simulator run. The older Reports Action also displayed
-Scenario through its legacy wrapper; that archived Health result was advisory
-and did not change the grade. Current graded results do change the run verdict. This is not a customer recording or an assessment of a physical robot.
+[Open the Health reports](https://docs.livingprooflabs.com/livingproof-evaluator-health/reports/).
+Each release rebuilds them with the released Health evaluator and the current
+Reporter. They show two recorded Booster T1 simulator runs from release
+qualification: a 90 cm doorway run that Health grades PASS, and a
+watertight-doorway fall that Health grades FAIL. Open a run and select the
+Health panel to see the graded verdict, the robot health trial summary, host and
+runtime vitals, and the recorded health timeline chart. These are simulator
+recordings, not customer recordings or an assessment of a physical robot.
 
-The archive's [publication record](https://docs.livingprooflabs.com/livingproof-evaluator-health/reports/publication.json)
-identifies the original release, source run and artifact digests. A newer manual
-must preserve that identity and its existing report routes. Current PR previews
-do not publish or replace the archive. Archived links are not a promise that a
-recording remains downloadable indefinitely.
+The [publication record](https://docs.livingprooflabs.com/livingproof-evaluator-health/reports/publication.json)
+names the release, the Health and Reporter versions, and each run with its Health
+verdict. The earlier archived v1.5.0 G1 report stays available at its original
+address under [reports/unitree-g1](https://docs.livingprooflabs.com/livingproof-evaluator-health/reports/unitree-g1/stock-mujoco-hallway/runs/46222733869/index.html).
+Pull request previews include the reports built from that pull request.

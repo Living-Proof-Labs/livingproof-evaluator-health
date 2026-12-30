@@ -1,0 +1,1419 @@
+{
+  "protocol": "livingproof-evaluator-live/1",
+  "end_on_settled": true,
+  "delivered_ticks": 277,
+  "stop_event": {
+    "reason": "verdict-settled",
+    "evaluator_id": "livingproof-scenario",
+    "check": "hallway-fall",
+    "detail": "base height 0.44 m < 0.44 m at 5.50 s",
+    "trigger_tick": 276,
+    "effective_tick": 277
+  },
+  "evaluators": [
+    {
+      "id": "livingproof-scenario",
+      "can_end_trial": true,
+      "delivered_ticks": 277,
+      "highest_processed_tick": 276,
+      "trigger_tick": 276,
+      "effective_tick": 277,
+      "live_verdict": "FAIL",
+      "replay_verdict": "FAIL",
+      "live_result_sha256": "6255c9813abfaa2b6a81787b1a8313f1b0b18336b1b3c5851b03460f5e1bb4a9",
+      "replay_result_sha256": "baae16291a2249d8a985a812af1042356b706d7b2a8d6102bd318f2d0498f231",
+      "agreement": true,
+      "integrity_error": null,
+      "settled": {
+        "tick": 276,
+        "verdict": "FAIL",
+        "check": "hallway-fall",
+        "detail": "base height 0.44 m < 0.44 m at 5.50 s"
+      },
+      "messages": [
+        {
+          "type": "status",
+          "tick": 1,
+          "state": "open"
+        },
+        {
+          "type": "status",
+          "tick": 2,
+          "state": "open"
+        },
+        {
+          "type": "status",
+          "tick": 3,
+          "state": "open"
+        },
+        {
+          "type": "status",
+          "tick": 4,
+          "state": "open"
+        },
+        {
+          "type": "status",
+          "tick": 5,
+          "state": "open"
+        },
+        {
+          "type": "status",
+          "tick": 6,
+          "state": "open"
+        },
+        {
+          "type": "status",
+          "tick": 7,
+          "state": "open"
+        },
+        {
+          "type": "status",
+          "tick": 8,
+          "state": "open"
+        },
+        {
+          "type": "status",
+          "tick": 9,
+          "state": "open"
+        },
+        {
+          "type": "status",
+          "tick": 10,
+          "state": "open"
+        },
+        {
+          "type": "status",
+          "tick": 11,
+          "state": "open"
+        },
+        {
+          "type": "status",
+          "tick": 12,
+          "state": "open"
+        },
+        {
+          "type": "status",
+          "tick": 13,
+          "state": "open"
+        },
+        {
+          "type": "status",
+          "tick": 14,
+          "state": "open"
+        },
+        {
+          "type": "status",
+          "tick": 15,
+          "state": "open"
+        },
+        {
+          "type": "status",
+          "tick": 16,
+          "state": "open"
+        },
+        {
+          "type": "status",
+          "tick": 17,
+          "state": "open"
+        },
+        {
+          "type": "status",
+          "tick": 18,
+          "state": "open"
+        },
+        {
+          "type": "status",
+          "tick": 19,
+          "state": "open"
+        },
+        {
+          "type": "status",
+          "tick": 20,
+          "state": "open"
+        },
+        {
+          "type": "status",
+          "tick": 21,
+          "state": "open"
+        },
+        {
+          "type": "status",
+          "tick": 22,
+          "state": "open"
+        },
+        {
+          "type": "status",
+          "tick": 23,
+          "state": "open"
+        },
+        {
+          "type": "status",
+          "tick": 24,
+          "state": "open"
+        },
+        {
+          "type": "status",
+          "tick": 25,
+          "state": "open"
+        },
+        {
+          "type": "status",
+          "tick": 26,
+          "state": "open"
+        },
+        {
+          "type": "status",
+          "tick": 27,
+          "state": "open"
+        },
+        {
+          "type": "status",
+          "tick": 28,
+          "state": "open"
+        },
+        {
+          "type": "status",
+          "tick": 29,
+          "state": "open"
+        },
+        {
+          "type": "status",
+          "tick": 30,
+          "state": "open"
+        },
+        {
+          "type": "status",
+          "tick": 31,
+          "state": "open"
+        },
+        {
+          "type": "status",
+          "tick": 32,
+          "state": "open"
+        },
+        {
+          "type": "status",
+          "tick": 33,
+          "state": "open"
+        },
+        {
+          "type": "status",
+          "tick": 34,
+          "state": "open"
+        },
+        {
+          "type": "status",
+          "tick": 35,
+          "state": "open"
+        },
+        {
+          "type": "status",
+          "tick": 36,
+          "state": "open"
+        },
+        {
+          "type": "status",
+          "tick": 37,
+          "state": "open"
+        },
+        {
+          "type": "status",
+          "tick": 38,
+          "state": "open"
+        },
+        {
+          "type": "status",
+          "tick": 39,
+          "state": "open"
+        },
+        {
+          "type": "status",
+          "tick": 40,
+          "state": "open"
+        },
+        {
+          "type": "status",
+          "tick": 41,
+          "state": "open"
+        },
+        {
+          "type": "status",
+          "tick": 42,
+          "state": "open"
+        },
+        {
+          "type": "status",
+          "tick": 43,
+          "state": "open"
+        },
+        {
+          "type": "status",
+          "tick": 44,
+          "state": "open"
+        },
+        {
+          "type": "status",
+          "tick": 45,
+          "state": "open"
+        },
+        {
+          "type": "status",
+          "tick": 46,
+          "state": "open"
+        },
+        {
+          "type": "status",
+          "tick": 47,
+          "state": "open"
+        },
+        {
+          "type": "status",
+          "tick": 48,
+          "state": "open"
+        },
+        {
+          "type": "status",
+          "tick": 49,
+          "state": "open"
+        },
+        {
+          "type": "status",
+          "tick": 50,
+          "state": "open"
+        },
+        {
+          "type": "status",
+          "tick": 51,
+          "state": "open"
+        },
+        {
+          "type": "status",
+          "tick": 52,
+          "state": "open"
+        },
+        {
+          "type": "status",
+          "tick": 53,
+          "state": "open"
+        },
+        {
+          "type": "status",
+          "tick": 54,
+          "state": "open"
+        },
+        {
+          "type": "status",
+          "tick": 55,
+          "state": "open"
+        },
+        {
+          "type": "status",
+          "tick": 56,
+          "state": "open"
+        },
+        {
+          "type": "status",
+          "tick": 57,
+          "state": "open"
+        },
+        {
+          "type": "status",
+          "tick": 58,
+          "state": "open"
+        },
+        {
+          "type": "status",
+          "tick": 59,
+          "state": "open"
+        },
+        {
+          "type": "status",
+          "tick": 60,
+          "state": "open"
+        },
+        {
+          "type": "status",
+          "tick": 61,
+          "state": "open"
+        },
+        {
+          "type": "status",
+          "tick": 62,
+          "state": "open"
+        },
+        {
+          "type": "status",
+          "tick": 63,
+          "state": "open"
+        },
+        {
+          "type": "status",
+          "tick": 64,
+          "state": "open"
+        },
+        {
+          "type": "status",
+          "tick": 65,
+          "state": "open"
+        },
+        {
+          "type": "status",
+          "tick": 66,
+          "state": "open"
+        },
+        {
+          "type": "status",
+          "tick": 67,
+          "state": "open"
+        },
+        {
+          "type": "status",
+          "tick": 68,
+          "state": "open"
+        },
+        {
+          "type": "status",
+          "tick": 69,
+          "state": "open"
+        },
+        {
+          "type": "status",
+          "tick": 70,
+          "state": "open"
+        },
+        {
+          "type": "status",
+          "tick": 71,
+          "state": "open"
+        },
+        {
+          "type": "status",
+          "tick": 72,
+          "state": "open"
+        },
+        {
+          "type": "status",
+          "tick": 73,
+          "state": "open"
+        },
+        {
+          "type": "status",
+          "tick": 74,
+          "state": "open"
+        },
+        {
+          "type": "status",
+          "tick": 75,
+          "state": "open"
+        },
+        {
+          "type": "status",
+          "tick": 76,
+          "state": "open"
+        },
+        {
+          "type": "status",
+          "tick": 77,
+          "state": "open"
+        },
+        {
+          "type": "status",
+          "tick": 78,
+          "state": "open"
+        },
+        {
+          "type": "status",
+          "tick": 79,
+          "state": "open"
+        },
+        {
+          "type": "status",
+          "tick": 80,
+          "state": "open"
+        },
+        {
+          "type": "status",
+          "tick": 81,
+          "state": "open"
+        },
+        {
+          "type": "status",
+          "tick": 82,
+          "state": "open"
+        },
+        {
+          "type": "status",
+          "tick": 83,
+          "state": "open"
+        },
+        {
+          "type": "status",
+          "tick": 84,
+          "state": "open"
+        },
+        {
+          "type": "status",
+          "tick": 85,
+          "state": "open"
+        },
+        {
+          "type": "status",
+          "tick": 86,
+          "state": "open"
+        },
+        {
+          "type": "status",
+          "tick": 87,
+          "state": "open"
+        },
+        {
+          "type": "status",
+          "tick": 88,
+          "state": "open"
+        },
+        {
+          "type": "status",
+          "tick": 89,
+          "state": "open"
+        },
+        {
+          "type": "status",
+          "tick": 90,
+          "state": "open"
+        },
+        {
+          "type": "status",
+          "tick": 91,
+          "state": "open"
+        },
+        {
+          "type": "status",
+          "tick": 92,
+          "state": "open"
+        },
+        {
+          "type": "status",
+          "tick": 93,
+          "state": "open"
+        },
+        {
+          "type": "status",
+          "tick": 94,
+          "state": "open"
+        },
+        {
+          "type": "status",
+          "tick": 95,
+          "state": "open"
+        },
+        {
+          "type": "status",
+          "tick": 96,
+          "state": "open"
+        },
+        {
+          "type": "status",
+          "tick": 97,
+          "state": "open"
+        },
+        {
+          "type": "status",
+          "tick": 98,
+          "state": "open"
+        },
+        {
+          "type": "status",
+          "tick": 99,
+          "state": "open"
+        },
+        {
+          "type": "status",
+          "tick": 100,
+          "state": "open"
+        },
+        {
+          "type": "status",
+          "tick": 101,
+          "state": "open"
+        },
+        {
+          "type": "status",
+          "tick": 102,
+          "state": "open"
+        },
+        {
+          "type": "status",
+          "tick": 103,
+          "state": "open"
+        },
+        {
+          "type": "status",
+          "tick": 104,
+          "state": "open"
+        },
+        {
+          "type": "status",
+          "tick": 105,
+          "state": "open"
+        },
+        {
+          "type": "status",
+          "tick": 106,
+          "state": "open"
+        },
+        {
+          "type": "status",
+          "tick": 107,
+          "state": "open"
+        },
+        {
+          "type": "status",
+          "tick": 108,
+          "state": "open"
+        },
+        {
+          "type": "status",
+          "tick": 109,
+          "state": "open"
+        },
+        {
+          "type": "status",
+          "tick": 110,
+          "state": "open"
+        },
+        {
+          "type": "status",
+          "tick": 111,
+          "state": "open"
+        },
+        {
+          "type": "status",
+          "tick": 112,
+          "state": "open"
+        },
+        {
+          "type": "status",
+          "tick": 113,
+          "state": "open"
+        },
+        {
+          "type": "status",
+          "tick": 114,
+          "state": "open"
+        },
+        {
+          "type": "status",
+          "tick": 115,
+          "state": "open"
+        },
+        {
+          "type": "status",
+          "tick": 116,
+          "state": "open"
+        },
+        {
+          "type": "status",
+          "tick": 117,
+          "state": "open"
+        },
+        {
+          "type": "status",
+          "tick": 118,
+          "state": "open"
+        },
+        {
+          "type": "status",
+          "tick": 119,
+          "state": "open"
+        },
+        {
+          "type": "status",
+          "tick": 120,
+          "state": "open"
+        },
+        {
+          "type": "status",
+          "tick": 121,
+          "state": "open"
+        },
+        {
+          "type": "status",
+          "tick": 122,
+          "state": "open"
+        },
+        {
+          "type": "status",
+          "tick": 123,
+          "state": "open"
+        },
+        {
+          "type": "status",
+          "tick": 124,
+          "state": "open"
+        },
+        {
+          "type": "status",
+          "tick": 125,
+          "state": "open"
+        },
+        {
+          "type": "status",
+          "tick": 126,
+          "state": "open"
+        },
+        {
+          "type": "status",
+          "tick": 127,
+          "state": "open"
+        },
+        {
+          "type": "status",
+          "tick": 128,
+          "state": "open"
+        },
+        {
+          "type": "status",
+          "tick": 129,
+          "state": "open"
+        },
+        {
+          "type": "status",
+          "tick": 130,
+          "state": "open"
+        },
+        {
+          "type": "status",
+          "tick": 131,
+          "state": "open"
+        },
+        {
+          "type": "status",
+          "tick": 132,
+          "state": "open"
+        },
+        {
+          "type": "status",
+          "tick": 133,
+          "state": "open"
+        },
+        {
+          "type": "status",
+          "tick": 134,
+          "state": "open"
+        },
+        {
+          "type": "status",
+          "tick": 135,
+          "state": "open"
+        },
+        {
+          "type": "status",
+          "tick": 136,
+          "state": "open"
+        },
+        {
+          "type": "status",
+          "tick": 137,
+          "state": "open"
+        },
+        {
+          "type": "status",
+          "tick": 138,
+          "state": "open"
+        },
+        {
+          "type": "status",
+          "tick": 139,
+          "state": "open"
+        },
+        {
+          "type": "status",
+          "tick": 140,
+          "state": "open"
+        },
+        {
+          "type": "status",
+          "tick": 141,
+          "state": "open"
+        },
+        {
+          "type": "status",
+          "tick": 142,
+          "state": "open"
+        },
+        {
+          "type": "status",
+          "tick": 143,
+          "state": "open"
+        },
+        {
+          "type": "status",
+          "tick": 144,
+          "state": "open"
+        },
+        {
+          "type": "status",
+          "tick": 145,
+          "state": "open"
+        },
+        {
+          "type": "status",
+          "tick": 146,
+          "state": "open"
+        },
+        {
+          "type": "status",
+          "tick": 147,
+          "state": "open"
+        },
+        {
+          "type": "status",
+          "tick": 148,
+          "state": "open"
+        },
+        {
+          "type": "status",
+          "tick": 149,
+          "state": "open"
+        },
+        {
+          "type": "status",
+          "tick": 150,
+          "state": "open"
+        },
+        {
+          "type": "status",
+          "tick": 151,
+          "state": "open"
+        },
+        {
+          "type": "status",
+          "tick": 152,
+          "state": "open"
+        },
+        {
+          "type": "status",
+          "tick": 153,
+          "state": "open"
+        },
+        {
+          "type": "status",
+          "tick": 154,
+          "state": "open"
+        },
+        {
+          "type": "status",
+          "tick": 155,
+          "state": "open"
+        },
+        {
+          "type": "status",
+          "tick": 156,
+          "state": "open"
+        },
+        {
+          "type": "status",
+          "tick": 157,
+          "state": "open"
+        },
+        {
+          "type": "status",
+          "tick": 158,
+          "state": "open"
+        },
+        {
+          "type": "status",
+          "tick": 159,
+          "state": "open"
+        },
+        {
+          "type": "status",
+          "tick": 160,
+          "state": "open"
+        },
+        {
+          "type": "status",
+          "tick": 161,
+          "state": "open"
+        },
+        {
+          "type": "status",
+          "tick": 162,
+          "state": "open"
+        },
+        {
+          "type": "status",
+          "tick": 163,
+          "state": "open"
+        },
+        {
+          "type": "status",
+          "tick": 164,
+          "state": "open"
+        },
+        {
+          "type": "status",
+          "tick": 165,
+          "state": "open"
+        },
+        {
+          "type": "status",
+          "tick": 166,
+          "state": "open"
+        },
+        {
+          "type": "status",
+          "tick": 167,
+          "state": "open"
+        },
+        {
+          "type": "status",
+          "tick": 168,
+          "state": "open"
+        },
+        {
+          "type": "status",
+          "tick": 169,
+          "state": "open"
+        },
+        {
+          "type": "status",
+          "tick": 170,
+          "state": "open"
+        },
+        {
+          "type": "status",
+          "tick": 171,
+          "state": "open"
+        },
+        {
+          "type": "status",
+          "tick": 172,
+          "state": "open"
+        },
+        {
+          "type": "status",
+          "tick": 173,
+          "state": "open"
+        },
+        {
+          "type": "status",
+          "tick": 174,
+          "state": "open"
+        },
+        {
+          "type": "status",
+          "tick": 175,
+          "state": "open"
+        },
+        {
+          "type": "status",
+          "tick": 176,
+          "state": "open"
+        },
+        {
+          "type": "status",
+          "tick": 177,
+          "state": "open"
+        },
+        {
+          "type": "status",
+          "tick": 178,
+          "state": "open"
+        },
+        {
+          "type": "status",
+          "tick": 179,
+          "state": "open"
+        },
+        {
+          "type": "status",
+          "tick": 180,
+          "state": "open"
+        },
+        {
+          "type": "status",
+          "tick": 181,
+          "state": "open"
+        },
+        {
+          "type": "status",
+          "tick": 182,
+          "state": "open"
+        },
+        {
+          "type": "status",
+          "tick": 183,
+          "state": "open"
+        },
+        {
+          "type": "status",
+          "tick": 184,
+          "state": "open"
+        },
+        {
+          "type": "status",
+          "tick": 185,
+          "state": "open"
+        },
+        {
+          "type": "status",
+          "tick": 186,
+          "state": "open"
+        },
+        {
+          "type": "status",
+          "tick": 187,
+          "state": "open"
+        },
+        {
+          "type": "status",
+          "tick": 188,
+          "state": "open"
+        },
+        {
+          "type": "status",
+          "tick": 189,
+          "state": "open"
+        },
+        {
+          "type": "status",
+          "tick": 190,
+          "state": "open"
+        },
+        {
+          "type": "status",
+          "tick": 191,
+          "state": "open"
+        },
+        {
+          "type": "status",
+          "tick": 192,
+          "state": "open"
+        },
+        {
+          "type": "status",
+          "tick": 193,
+          "state": "open"
+        },
+        {
+          "type": "status",
+          "tick": 194,
+          "state": "open"
+        },
+        {
+          "type": "status",
+          "tick": 195,
+          "state": "open"
+        },
+        {
+          "type": "status",
+          "tick": 196,
+          "state": "open"
+        },
+        {
+          "type": "status",
+          "tick": 197,
+          "state": "open"
+        },
+        {
+          "type": "status",
+          "tick": 198,
+          "state": "open"
+        },
+        {
+          "type": "status",
+          "tick": 199,
+          "state": "open"
+        },
+        {
+          "type": "status",
+          "tick": 200,
+          "state": "open"
+        },
+        {
+          "type": "status",
+          "tick": 201,
+          "state": "open"
+        },
+        {
+          "type": "status",
+          "tick": 202,
+          "state": "open"
+        },
+        {
+          "type": "status",
+          "tick": 203,
+          "state": "open"
+        },
+        {
+          "type": "status",
+          "tick": 204,
+          "state": "open"
+        },
+        {
+          "type": "status",
+          "tick": 205,
+          "state": "open"
+        },
+        {
+          "type": "status",
+          "tick": 206,
+          "state": "open"
+        },
+        {
+          "type": "status",
+          "tick": 207,
+          "state": "open"
+        },
+        {
+          "type": "status",
+          "tick": 208,
+          "state": "open"
+        },
+        {
+          "type": "status",
+          "tick": 209,
+          "state": "open"
+        },
+        {
+          "type": "status",
+          "tick": 210,
+          "state": "open"
+        },
+        {
+          "type": "status",
+          "tick": 211,
+          "state": "open"
+        },
+        {
+          "type": "status",
+          "tick": 212,
+          "state": "open"
+        },
+        {
+          "type": "status",
+          "tick": 213,
+          "state": "open"
+        },
+        {
+          "type": "status",
+          "tick": 214,
+          "state": "open"
+        },
+        {
+          "type": "status",
+          "tick": 215,
+          "state": "open"
+        },
+        {
+          "type": "status",
+          "tick": 216,
+          "state": "open"
+        },
+        {
+          "type": "status",
+          "tick": 217,
+          "state": "open"
+        },
+        {
+          "type": "status",
+          "tick": 218,
+          "state": "open"
+        },
+        {
+          "type": "status",
+          "tick": 219,
+          "state": "open"
+        },
+        {
+          "type": "status",
+          "tick": 220,
+          "state": "open"
+        },
+        {
+          "type": "status",
+          "tick": 221,
+          "state": "open"
+        },
+        {
+          "type": "status",
+          "tick": 222,
+          "state": "open"
+        },
+        {
+          "type": "status",
+          "tick": 223,
+          "state": "open"
+        },
+        {
+          "type": "status",
+          "tick": 224,
+          "state": "open"
+        },
+        {
+          "type": "status",
+          "tick": 225,
+          "state": "open"
+        },
+        {
+          "type": "status",
+          "tick": 226,
+          "state": "open"
+        },
+        {
+          "type": "status",
+          "tick": 227,
+          "state": "open"
+        },
+        {
+          "type": "status",
+          "tick": 228,
+          "state": "open"
+        },
+        {
+          "type": "status",
+          "tick": 229,
+          "state": "open"
+        },
+        {
+          "type": "status",
+          "tick": 230,
+          "state": "open"
+        },
+        {
+          "type": "status",
+          "tick": 231,
+          "state": "open"
+        },
+        {
+          "type": "status",
+          "tick": 232,
+          "state": "open"
+        },
+        {
+          "type": "status",
+          "tick": 233,
+          "state": "open"
+        },
+        {
+          "type": "status",
+          "tick": 234,
+          "state": "open"
+        },
+        {
+          "type": "status",
+          "tick": 235,
+          "state": "open"
+        },
+        {
+          "type": "status",
+          "tick": 236,
+          "state": "open"
+        },
+        {
+          "type": "status",
+          "tick": 237,
+          "state": "open"
+        },
+        {
+          "type": "status",
+          "tick": 238,
+          "state": "open"
+        },
+        {
+          "type": "status",
+          "tick": 239,
+          "state": "open"
+        },
+        {
+          "type": "status",
+          "tick": 240,
+          "state": "open"
+        },
+        {
+          "type": "status",
+          "tick": 241,
+          "state": "open"
+        },
+        {
+          "type": "status",
+          "tick": 242,
+          "state": "open"
+        },
+        {
+          "type": "status",
+          "tick": 243,
+          "state": "open"
+        },
+        {
+          "type": "status",
+          "tick": 244,
+          "state": "open"
+        },
+        {
+          "type": "status",
+          "tick": 245,
+          "state": "open"
+        },
+        {
+          "type": "status",
+          "tick": 246,
+          "state": "open"
+        },
+        {
+          "type": "status",
+          "tick": 247,
+          "state": "open"
+        },
+        {
+          "type": "status",
+          "tick": 248,
+          "state": "open"
+        },
+        {
+          "type": "status",
+          "tick": 249,
+          "state": "open"
+        },
+        {
+          "type": "status",
+          "tick": 250,
+          "state": "open"
+        },
+        {
+          "type": "status",
+          "tick": 251,
+          "state": "open"
+        },
+        {
+          "type": "status",
+          "tick": 252,
+          "state": "open"
+        },
+        {
+          "type": "status",
+          "tick": 253,
+          "state": "open"
+        },
+        {
+          "type": "status",
+          "tick": 254,
+          "state": "open"
+        },
+        {
+          "type": "status",
+          "tick": 255,
+          "state": "open"
+        },
+        {
+          "type": "status",
+          "tick": 256,
+          "state": "open"
+        },
+        {
+          "type": "status",
+          "tick": 257,
+          "state": "open"
+        },
+        {
+          "type": "status",
+          "tick": 258,
+          "state": "open"
+        },
+        {
+          "type": "status",
+          "tick": 259,
+          "state": "open"
+        },
+        {
+          "type": "status",
+          "tick": 260,
+          "state": "open"
+        },
+        {
+          "type": "status",
+          "tick": 261,
+          "state": "open"
+        },
+        {
+          "type": "status",
+          "tick": 262,
+          "state": "open"
+        },
+        {
+          "type": "status",
+          "tick": 263,
+          "state": "open"
+        },
+        {
+          "type": "status",
+          "tick": 264,
+          "state": "open"
+        },
+        {
+          "type": "status",
+          "tick": 265,
+          "state": "open"
+        },
+        {
+          "type": "status",
+          "tick": 266,
+          "state": "open"
+        },
+        {
+          "type": "status",
+          "tick": 267,
+          "state": "open"
+        },
+        {
+          "type": "status",
+          "tick": 268,
+          "state": "open"
+        },
+        {
+          "type": "status",
+          "tick": 269,
+          "state": "open"
+        },
+        {
+          "type": "status",
+          "tick": 270,
+          "state": "open"
+        },
+        {
+          "type": "status",
+          "tick": 271,
+          "state": "open"
+        },
+        {
+          "type": "status",
+          "tick": 272,
+          "state": "open"
+        },
+        {
+          "type": "status",
+          "tick": 273,
+          "state": "open"
+        },
+        {
+          "type": "status",
+          "tick": 274,
+          "state": "open"
+        },
+        {
+          "type": "status",
+          "tick": 275,
+          "state": "open"
+        },
+        {
+          "type": "settled",
+          "tick": 276,
+          "verdict": "FAIL",
+          "check": "hallway-fall",
+          "detail": "base height 0.44 m < 0.44 m at 5.50 s"
+        }
+      ]
+    }
+  ]
+}

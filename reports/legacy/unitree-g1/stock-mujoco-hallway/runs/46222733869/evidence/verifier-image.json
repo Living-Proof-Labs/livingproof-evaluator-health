@@ -1,0 +1,13 @@
+{
+  "format": "livingproof-verifier-image/0.1",
+  "image": "ghcr.io/living-proof-labs/capability-verifier-hallway",
+  "locked_digest": "sha256:ba8db03a82700ced8ac0ab16e7cd06c305391dad9ddb0a05b30407d47633fab7",
+  "digest": "sha256:ba8db03a82700ced8ac0ab16e7cd06c305391dad9ddb0a05b30407d47633fab7",
+  "matches": true,
+  "source": "container engine: image of this job's container",
+  "container": "792c62984ba83d430ecb8b0aef7cb76ddfbec62361807ee0782667db48481f1d",
+  "image_id": "sha256:219b971307cdf8fdcc32dc7e84ab70251ab8f14b94ed9ad532af5885c8d0bb09",
+  "repo_digests": [
+    "ghcr.io/living-proof-labs/capability-verifier-hallway@sha256:ba8db03a82700ced8ac0ab16e7cd06c305391dad9ddb0a05b30407d47633fab7"
+  ]
+}

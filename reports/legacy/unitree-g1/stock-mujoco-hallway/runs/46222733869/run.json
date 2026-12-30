@@ -1,0 +1,292 @@
+{
+  "fixture": false,
+  "robot": {
+    "repository": "Living-Proof-Labs/livingproof-unitree-g1",
+    "commit": "d554c8243a12849dc7fe8acc1921bb3d4e5239a7",
+    "configuration": "stock",
+    "url": "https://github.com/Living-Proof-Labs/livingproof-unitree-g1/tree/d554c8243a12849dc7fe8acc1921bb3d4e5239a7",
+    "software_version": "1.1.1"
+  },
+  "variant": "stock-mujoco-hallway",
+  "verification": "unitree-g1-stock-mujoco-hallway",
+  "procedure": "walk-hallway",
+  "outcome": [
+    {
+      "capability": "walk-hallway",
+      "system": "unitree-g1/stock",
+      "grade": "FAIL",
+      "passed": 0,
+      "trials": 1,
+      "required": 1
+    }
+  ],
+  "run": {
+    "id": "46222733869",
+    "url": "https://github.com/Living-Proof-Labs/livingproof-evaluator-health/actions/runs/46222733869",
+    "created": "2026-11-29T04:06:47Z"
+  },
+  "commit": {
+    "sha": "d554c8243a12849dc7fe8acc1921bb3d4e5239a7",
+    "url": "https://github.com/Living-Proof-Labs/livingproof-unitree-g1/commit/d554c8243a12849dc7fe8acc1921bb3d4e5239a7"
+  },
+  "releases": {
+    "specs": {
+      "repository": "Living-Proof-Labs/robot-capability-specs",
+      "tag": "v2.3.0",
+      "commit": "57317e617014a6df97bb7fba9d92a890af8d42e5",
+      "files": {
+        "specs/scenarios/walk-hallway/description.json": "788bcd6345dad4d262ea14fc346d8883933b790f4991302f01d6eee84f52ff21",
+        "specs/scenarios/walk-hallway/parameters.json": "9226aa6bc0e577863bdc210514e7e7c3a7edc32f49c4f7b46aa7249837f08b3d"
+      },
+      "url": "https://github.com/Living-Proof-Labs/robot-capability-specs/releases/tag/v2.3.0"
+    },
+    "runner": {
+      "repository": "Living-Proof-Labs/livingproof-sim-mujoco",
+      "tag": "v3.9.7",
+      "commit": "727d8706598e8ac706324ca87edd0973fdbb3485",
+      "url": "https://github.com/Living-Proof-Labs/livingproof-sim-mujoco/releases/tag/v3.9.7"
+    },
+    "verifier": {
+      "repository": "Living-Proof-Labs/capability-verifier",
+      "tag": "v3.1.5",
+      "url": "https://github.com/Living-Proof-Labs/capability-verifier/releases/tag/v3.1.5"
+    },
+    "reporter": {
+      "repository": "Living-Proof-Labs/livingproof-capability-report",
+      "tag": "v3.21.4",
+      "commit": "f7e3ef1ad68512a92d87270c494268d2d0d69025",
+      "url": "https://github.com/Living-Proof-Labs/livingproof-capability-report/releases/tag/v3.21.4"
+    }
+  },
+  "definition": "tests/consumer/unitree-g1-stock-mujoco-hallway.toml",
+  "version": "",
+  "declared_robot": {
+    "repository": "Living-Proof-Labs/livingproof-unitree-g1",
+    "ref": "v2.3.34",
+    "commit": "d554c8243a12849dc7fe8acc1921bb3d4e5239a7",
+    "configurations": [
+      "stock"
+    ],
+    "adapter": "lpl_g1.adapter:ROBOT"
+  },
+  "inputs": [
+    {
+      "name": "capability-verifier",
+      "repository": "Living-Proof-Labs/capability-verifier",
+      "tag": "v3.1.5",
+      "commit": "60cbaa6e38199559b23f4591c0e8234f7e9a0862",
+      "digest": "sha256:ba8db03a82700ced8ac0ab16e7cd06c305391dad9ddb0a05b30407d47633fab7",
+      "workflow": "",
+      "status": "resolved",
+      "result": "resolved",
+      "attestation": "not-published",
+      "checks": {
+        "release": "passed",
+        "commit": "resolved",
+        "digest": "passed",
+        "attestation": "not-published"
+      }
+    },
+    {
+      "name": "livingproof-sim-mujoco",
+      "repository": "Living-Proof-Labs/livingproof-sim-mujoco",
+      "tag": "v3.9.7",
+      "commit": "727d8706598e8ac706324ca87edd0973fdbb3485",
+      "digest": "sha256:7bc8013c7d225dca38d335c8c9c0d95548e092377c1af53e902aa3f4f3f6c083",
+      "workflow": "",
+      "status": "resolved",
+      "result": "resolved",
+      "attestation": "not-published",
+      "checks": {
+        "release": "passed",
+        "commit": "resolved",
+        "digest": "resolved",
+        "attestation": "not-published"
+      }
+    },
+    {
+      "name": "robot-capability-specs",
+      "repository": "Living-Proof-Labs/robot-capability-specs",
+      "tag": "v2.3.0",
+      "commit": "57317e617014a6df97bb7fba9d92a890af8d42e5",
+      "digest": "sha256:af965dc3a6b3665e98a57b348812a2b9cc45f83351434fdedcbba4fc01027e7c",
+      "workflow": "",
+      "status": "resolved",
+      "result": "resolved",
+      "attestation": "not-published",
+      "checks": {
+        "release": "passed",
+        "commit": "resolved",
+        "digest": "resolved",
+        "attestation": "not-published"
+      }
+    },
+    {
+      "name": "livingproof-worlds",
+      "repository": "Living-Proof-Labs/livingproof-worlds",
+      "tag": "v1.1.0",
+      "commit": "9b3e7119aa93a3370383227fb30bd39a9dd72b4b",
+      "digest": "sha256:d60bb8aa6a72c8403fb6674cc9d803962c1484bc3e163527988e8c57ccec775c",
+      "workflow": "",
+      "status": "resolved",
+      "result": "resolved",
+      "attestation": "not-published",
+      "checks": {
+        "release": "passed",
+        "commit": "resolved",
+        "digest": "resolved",
+        "attestation": "not-published"
+      }
+    },
+    {
+      "name": "livingproof-capability-report",
+      "repository": "Living-Proof-Labs/livingproof-capability-report",
+      "tag": "v3.21.4",
+      "commit": "f7e3ef1ad68512a92d87270c494268d2d0d69025",
+      "digest": "sha256:e9aed0f8e2f7f940244aa79bed45c7902a665a49050c4de33bfe4cca098ed756",
+      "workflow": "",
+      "status": "resolved",
+      "result": "resolved",
+      "attestation": "not-published",
+      "checks": {
+        "release": "passed",
+        "commit": "resolved",
+        "digest": "passed",
+        "attestation": "not-published"
+      }
+    }
+  ],
+  "poster": {
+    "type": "ci",
+    "name": "CI"
+  },
+  "grading_inputs": [
+    {
+      "role": "thresholds",
+      "path": "thresholds.json",
+      "sha256": "b3df271329b1520e5f004a7629d547875b9ee8366279e71e6dbee8c1070250cf"
+    }
+  ],
+  "evidence": [
+    {
+      "label": "evidence ending",
+      "kind": "note",
+      "preserved": true,
+      "files": [
+        {
+          "path": "evidence/evidence-ending.json",
+          "sha256": "4130fd890b37d0bab0a4db10e27e57fa170e0183a927343b651b186301411894",
+          "bytes": 215
+        }
+      ]
+    },
+    {
+      "label": "manifest",
+      "kind": "note",
+      "preserved": true,
+      "files": [
+        {
+          "path": "evidence/manifest.json",
+          "sha256": "986e08c9b1ef62073fa18a71558045e5732983bfbd6e9740c4864536cc3a4e48",
+          "bytes": 18369
+        }
+      ]
+    },
+    {
+      "label": "trial 01.binding",
+      "kind": "note",
+      "preserved": true,
+      "files": [
+        {
+          "path": "evidence/mcap/mcap/trial-01.binding.json",
+          "sha256": "58ccfc48ba07b28434ea2e0b450089c0ce676e241d32df064059b7a49e3ebfd6",
+          "bytes": 1466
+        }
+      ]
+    },
+    {
+      "label": "trial 01",
+      "kind": "mcap",
+      "preserved": true,
+      "files": [
+        {
+          "path": "evidence/mcap/mcap/trial-01.mcap",
+          "sha256": "7c32e85d5020a0c16ab70c6e8a551bc35ac7c8e1c9b9b3b3caf8442b38a3eca6",
+          "bytes": 199245
+        }
+      ]
+    },
+    {
+      "label": "trial 01.robot",
+      "kind": "mcap",
+      "preserved": true,
+      "files": [
+        {
+          "path": "evidence/mcap/mcap/trial-01.robot.mcap",
+          "sha256": "45abf69c4d5a61580c1f052ec1e1122c008fffd18254cfbb2b484306875c7b52",
+          "bytes": 314
+        }
+      ]
+    },
+    {
+      "label": "media",
+      "kind": "note",
+      "preserved": true,
+      "files": [
+        {
+          "path": "evidence/mcap/media.json",
+          "sha256": "34994fae68a89ad3328cf7b6274c114a19022fa7c487fdb0147934eea6edd127",
+          "bytes": 1024
+        }
+      ]
+    },
+    {
+      "label": "run manifest",
+      "kind": "note",
+      "preserved": true,
+      "files": [
+        {
+          "path": "evidence/run-manifest.json",
+          "sha256": "dd7bfe85fb6d7176a719bec5ad3d49a05ca66382d5c8435a395aa67e893ebc9f",
+          "bytes": 1251
+        }
+      ]
+    },
+    {
+      "label": "trial 01",
+      "kind": "note",
+      "preserved": true,
+      "files": [
+        {
+          "path": "evidence/trials/trial-01.json",
+          "sha256": "16223272b2ddd3e13b4053e2b756a61b251c1c2ff2d858a6936efbefa4120a46",
+          "bytes": 25775
+        }
+      ]
+    },
+    {
+      "label": "verifier image",
+      "kind": "note",
+      "preserved": true,
+      "files": [
+        {
+          "path": "evidence/verifier-image.json",
+          "sha256": "58b978289c9e51cb2883f74e5ea61efa4533612a3adb4ac1b26b89b15ac71468",
+          "bytes": 709
+        }
+      ]
+    },
+    {
+      "label": "trial 01 fail",
+      "kind": "video",
+      "preserved": true,
+      "files": [
+        {
+          "path": "evidence/video/trial-01-fail.mp4",
+          "sha256": "fbe2f320810b5b0bc116a99b5e3edbf63f6d6a83a5d359c2eee0a6d98cb2c037",
+          "bytes": 609988
+        }
+      ]
+    }
+  ]
+}

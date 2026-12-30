@@ -221,18 +221,42 @@ class PublicationTest(unittest.TestCase):
                     landing.read_text()
                     + '<a href="https://docs.livingprooflabs.com/livingproof-evaluator-health/reports/">Reports</a>'
                 )
-                detail = root / "reports/g1/hallway/runs/12/index.html"
-                detail.parent.mkdir(parents=True)
-                detail.write_text("Health Recorded data")
-                (root / "reports/index.html").write_text("Reports")
+                pass_id = "01a2c3be-68b1-7d96-98d0-163c231bff16"
+                fail_id = "01a2c2e9-366c-7664-83bc-333c379b46a3"
+
+                def write_run(run_id, verdict):
+                    health = root / f"reports/runs/{run_id}/evaluators/livingproof-health"
+                    health.mkdir(parents=True, exist_ok=True)
+                    (health / "result.json").write_text("{}")
+                    (root / f"reports/runs/{run_id}/run.json").write_text(
+                        json.dumps(
+                            {
+                                "evaluators": [
+                                    {
+                                        "id": "livingproof-health",
+                                        "version": "2.3.23",
+                                        "verdict": verdict,
+                                    }
+                                ]
+                            }
+                        )
+                    )
+
+                write_run(pass_id, "PASS")
+                write_run(fail_id, "FAIL")
+                detail = root / f"reports/runs/{fail_id}/evaluators/livingproof-health/result.json"
+                (root / "reports/index.html").write_text('<script src="app.js"></script>')
                 publication = root / "reports/publication.json"
                 publication.write_text(
                     json.dumps(
                         {
                             "release_commit": SHA,
                             "release_tag": "v1.2.3",
-                            "verify_run": 12,
-                            "detail": "g1/hallway/runs/12/index.html",
+                            "health_version": "2.3.23",
+                            "runs": [
+                                {"id": pass_id, "health_verdict": "PASS"},
+                                {"id": fail_id, "health_verdict": "FAIL"},
+                            ],
                         }
                     )
                 )
@@ -270,9 +294,10 @@ class PublicationTest(unittest.TestCase):
                     with self.assertRaisesRegex(ValueError, "Archived report checksum mismatch"):
                         check(url, SHA, "1.2.3", retained_archive=True)
                 publication.write_bytes(current_publication)
-                detail.write_text("Scenario only")
-                with self.assertRaisesRegex(ValueError, "report content"):
+                write_run(fail_id, "PASS")
+                with self.assertRaisesRegex(ValueError, "Health verdict differs"):
                     check(url, SHA, "1.2.3", reports=True)
+                write_run(fail_id, "FAIL")
                 detail.unlink()
                 with self.assertRaises(OSError):
                     check(url, SHA, "1.2.3", reports=True)
