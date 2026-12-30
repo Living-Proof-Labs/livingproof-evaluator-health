@@ -117,7 +117,7 @@ def _make_run(
         "parameters": (
             parameters if parameters is not None else {"fall_base_height": 0.5, "fall_height": 0.5}
         ),
-        "world": {"id": "hallway", "version": "0.2.0", "sha256": "0" * 64},
+        "world": {"id": "hallway", "version": "0.2.0"},
         "trial": {
             "name": run_id,
             "path": f"trials/{run_id}/trial.json",
