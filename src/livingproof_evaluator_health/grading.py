@@ -429,7 +429,8 @@ def apply_grading(result: dict[str, Any], grading: dict[str, Any]) -> dict[str, 
     verdict = grading["verdict"]
     result["scenario"] = {"verdict": verdict, "summary": summary_text(grading["trials"], verdict)}
     descriptor = result.setdefault("descriptor", {})
-    findings = list(descriptor.get("findings") or [])
+    previous = list(descriptor.get("findings") or [])
+    findings: list[dict[str, Any]] = []
     for t in grading["trials"]:
         for failure in t["failures"]:
             finding: dict[str, Any] = {
@@ -442,6 +443,27 @@ def apply_grading(result: dict[str, Any], grading: dict[str, Any]) -> dict[str, 
             if len(grading["trials"]) > 1:
                 finding["trial"] = t["trial"]
             findings.append(finding)
+    if verdict == "INCONCLUSIVE":
+        reasons = []
+        multi = len(grading["trials"]) > 1
+        for t in grading["trials"]:
+            if t["verdict"] == "INCONCLUSIVE":
+                prefix = f"Trial {t['trial']}: " if multi else ""
+                detail = "; ".join(t["not_graded_reasons"]) or "required posture data not recorded"
+                reasons.append(prefix + detail)
+        findings.append(
+            {
+                "text": (
+                    "Health INCONCLUSIVE: "
+                    + ("; ".join(reasons) or "required posture data not recorded")
+                    + "."
+                )[:280],
+                "severity": "warning",
+                "tier": "verdict",
+            }
+        )
+    findings.extend(previous)
+    findings.sort(key=lambda f: f.get("tier") != "verdict")
     if findings:
         descriptor["findings"] = findings[:50]
     if verdict == "PASS":

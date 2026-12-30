@@ -123,6 +123,38 @@ def test_missing_posture_is_inconclusive_not_pass(tmp_path):
     assert "base height not recorded" in reasons
 
 
+@pytest.mark.parametrize(
+    ("name", "verdict", "text"),
+    [
+        (
+            "t1-mujoco-watertight-doorway",
+            "FAIL",
+            "Health FAIL: body tilt 46.58 deg above the maximum upright tilt 45 deg",
+        ),
+        ("t1-gazebo-watertight-doorway", "FAIL", "Health FAIL: non-foot body"),
+        (
+            "go1-gazebo-watertight-doorway",
+            "FAIL",
+            "Health FAIL: non-foot body FL_hip_geom_1 touching world surface coaming",
+        ),
+        (
+            "mock-missing-posture",
+            "INCONCLUSIVE",
+            "Health INCONCLUSIVE: base height not recorded; orientation (tilt) not recorded.",
+        ),
+    ],
+)
+def test_verdict_finding_is_first_on_fail_and_inconclusive(tmp_path, name, verdict, text):
+    result, _health = evaluate_fixture(tmp_path, name)
+    assert result["scenario"]["verdict"] == verdict
+    findings = result["descriptor"]["findings"]
+    assert findings[0]["tier"] == "verdict"
+    assert findings[0]["text"].startswith(text)
+    tiers = [finding.get("tier") for finding in findings]
+    first_other = next((i for i, tier in enumerate(tiers) if tier != "verdict"), len(tiers))
+    assert all(tier != "verdict" for tier in tiers[first_other:])
+
+
 def test_advisory_mode_is_an_explicit_opt_in(tmp_path):
     result, health = evaluate_fixture(tmp_path, "t1-mujoco-watertight-doorway", "--advisory")
     assert "scenario" not in result

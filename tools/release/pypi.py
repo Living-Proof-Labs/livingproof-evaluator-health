@@ -139,16 +139,32 @@ def smoke(directory, tag, *, candidate=False):
                 "simulator-only recording gained a robot stream",
             )
             fixture = ROOT / "tests/fixtures/height-criterion"
-            run(
+            output = root / "advisory/result.json"
+            command = (
                 *cli,
                 str(fixture / "manifest.json"),
                 "--media",
                 str(fixture / "mcap"),
                 "--out",
-                "advisory/result.json",
-                cwd=root,
             )
-            advisory = json.loads((root / "advisory/result.json").read_bytes())["advisory"]
+            run(*command, "default/result.json", cwd=root)
+            default = json.loads((root / "default/result.json").read_bytes())
+            if "advisory" not in default:
+                scenario = default.get("scenario")
+                require(
+                    isinstance(scenario, dict)
+                    and scenario.get("verdict") in {"PASS", "FAIL", "INCONCLUSIVE"},
+                    "wrong graded Health result",
+                )
+                health = json.loads((root / "default/health.json").read_bytes())
+                require(
+                    health["trials"][0]["simulator"]["sample_count"] == 574,
+                    "wrong graded recording",
+                )
+                run(*command, "advisory/result.json", "--advisory", cwd=root)
+                advisory = json.loads(output.read_bytes())["advisory"]
+            else:
+                advisory = default["advisory"]
             require("574 matching samples" in advisory["details"], "wrong advisory recording")
             print(f"Verified clean {tag} install and both Health CLI paths: {filename}", flush=True)
 
