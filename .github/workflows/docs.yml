@@ -73,7 +73,7 @@ jobs:
       - name: Install the current Reporter and the robot health adapters
         run: >-
           bash tools/tooling uv pip install --python .docker-venv/bin/python
-          'livingproof-reporter==5.16.11' 'livingproof-booster-t1' 'livingproof-unitree-g1'
+          'livingproof-reporter==5.16.11' 'livingproof-verifier==20.19.10' 'livingproof-booster-t1' 'livingproof-unitree-g1'
           'livingproof-unitree-go1'
       - name: Build the Health demonstration reports for review
         run: bash tools/tooling uv run --locked --no-sync --no-python-downloads python tools/docs/demo_reports.py artifacts/site/reports
@@ -325,7 +325,7 @@ jobs:
       - name: Install the current Reporter and the robot health adapters
         run: >-
           bash tools/tooling uv pip install --python .docker-venv/bin/python
-          'livingproof-reporter==5.16.11' 'livingproof-booster-t1' 'livingproof-unitree-g1'
+          'livingproof-reporter==5.16.11' 'livingproof-verifier==20.19.10' 'livingproof-booster-t1' 'livingproof-unitree-g1'
           'livingproof-unitree-go1'
       - name: Build the Health demonstration reports with the released Health evaluator
         run: bash tools/tooling uv run --locked --no-sync --no-python-downloads python tools/docs/demo_reports.py artifacts/site/reports
