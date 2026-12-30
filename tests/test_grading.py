@@ -293,3 +293,578 @@ def test_advisory_opt_in_keeps_health_out_of_the_run_verdict(tmp_path):
     assert entries["livingproof-health"]["participation"] == "advisory"
     assert "verdict" not in entries["livingproof-health"]
     assert run["verdict"] == "PASS"
+
+
+def _write_world_doc(run_root: Path, world_doc: dict) -> tuple[str, Path]:
+    import hashlib
+
+    world_path = run_root / "world" / "world.json"
+    world_path.parent.mkdir(parents=True, exist_ok=True)
+    raw = json.dumps(world_doc).encode("utf-8")
+    world_path.write_bytes(raw)
+    sha_hex = hashlib.sha256(raw).hexdigest()
+    manifest_path = run_root / "evidence-manifest" / "manifest.json"
+    manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+    manifest["world"] = {
+        "id": world_doc.get("id", "custom"),
+        "version": world_doc.get("content_version", "0.1.0"),
+        "sha256": sha_hex,
+    }
+    manifest_path.write_text(json.dumps(manifest), encoding="utf-8")
+    return sha_hex, manifest_path
+
+
+def test_g1_gazebo_descend_stairs_treats_landing_shin_as_attention_and_fails_on_wall(tmp_path):
+    source = ROOT / "reports" / "sources" / "runs" / "01a2c3c1-d48a-704b-a088-44f084af972e"
+    run = tmp_path / "g1-descend"
+    shutil.copytree(source, run)
+    out = tmp_path / "g1-descend-out"
+    proc = run_health(run / "evidence-manifest" / "manifest.json", out)
+    assert proc.returncode == 0, proc.stderr
+    result = json.loads((out / "result.json").read_text(encoding="utf-8"))
+    health = json.loads((out / "health.json").read_text(encoding="utf-8"))
+    assert schema_errors(result) == []
+    assert result["scenario"]["verdict"] == "FAIL"
+    trial = health["grading"]["trials"][0]
+    assert trial["surface_classification"]["source"] == "world-metadata"
+    assert trial["surface_classification"]["world_path"] == "world/world.json"
+    assert [f["kind"] for f in trial["failures"]] == ["non_foot_obstacle_contact"]
+    failure = trial["failures"][0]
+    assert failure["body"] == "left_hand_collision"
+    assert failure["surface"] == "wall-right"
+    assert failure["classification"] == "declared-obstacle"
+    assert failure["time_s"] == pytest.approx(6.84, abs=0.05)
+    attention = {a["body"]: a for a in trial["attention"]}
+    assert set(attention) == {"left_shin", "right_shin"}
+    assert attention["left_shin"]["surface"] == "landing-top"
+    assert attention["left_shin"]["classification"] == "declared-walkable"
+    assert attention["left_shin"]["time_s"] == pytest.approx(0.46, abs=0.05)
+    assert attention["right_shin"]["surface"] == "landing-top"
+    assert attention["right_shin"]["classification"] == "declared-walkable"
+
+
+def test_g1_gazebo_descend_stairs_upright_landing_prefix_passes(tmp_path):
+    from livingproof_health.recording import read_mcap
+    from livingproof_health.snapshots import snapshot_to_wire
+
+    from livingproof_evaluator_health.grading import grade_trial, world_surfaces_from_document
+
+    source = ROOT / "reports" / "sources" / "runs" / "01a2c3c1-d48a-704b-a088-44f084af972e"
+    world_doc = json.loads((source / "world" / "world.json").read_text(encoding="utf-8"))
+    world_surfaces = world_surfaces_from_document(world_doc, source="world/world.json")
+    all_samples = [
+        snapshot_to_wire(snap)
+        for snap in read_mcap(source / "observation" / "sim-observations.mcap", topic=None)
+    ]
+    # Keep samples strictly before the wall-right hand contact at 6.84 s.
+    upright_samples = [s for s in all_samples if int(s["time_ns"]) < 6_840_000_000]
+    report = {"trial": {"index": 1}, "threshold": {"value_m": 0.5}}
+    graded = grade_trial(report, upright_samples, "g1", world_surfaces=world_surfaces)
+    assert graded["verdict"] == "PASS"
+    assert graded["failures"] == []
+    assert {a["body"] for a in graded["attention"]} == {"left_shin", "right_shin"}
+    assert all(a["surface"] == "landing-top" for a in graded["attention"])
+
+
+@pytest.mark.parametrize(
+    ("geom_a", "geom_b"),
+    [
+        ("door_panel", "left_shin"),
+        ("left_shin", "door_panel"),
+    ],
+)
+def test_unknown_door_contact_fails_without_world_metadata(tmp_path, geom_a, geom_b):
+    msgs = [
+        (
+            0,
+            _make_sim_msg(
+                0,
+                0.0,
+                z=0.74,
+                contacts=[{"geom_a": "floor", "geom_b": "left_foot", "depth": 0.001}],
+            ),
+        ),
+        (
+            20_000_000,
+            _make_sim_msg(
+                1,
+                0.02,
+                z=0.74,
+                contacts=[{"geom_a": geom_a, "geom_b": geom_b, "depth": 0.001}],
+            ),
+        ),
+    ]
+    result, health = _synthetic(tmp_path, f"door-{geom_a}", msgs)
+    assert result["scenario"]["verdict"] == "FAIL"
+    trial = health["grading"]["trials"][0]
+    assert trial["surface_classification"]["source"] == "prefix-fallback"
+    failure = trial["failures"][0]
+    assert failure["kind"] == "non_foot_obstacle_contact"
+    assert failure["body"] == "left_shin"
+    assert failure["surface"] == "door_panel"
+    assert failure["classification"] == "unknown"
+
+
+def test_unlisted_and_unknown_role_door_contact_fail_with_world_metadata(tmp_path):
+    run_unlisted = tmp_path / "door-unlisted"
+    msgs = [
+        (
+            0,
+            _make_sim_msg(
+                0,
+                0.0,
+                z=0.74,
+                contacts=[{"geom_a": "door_panel", "geom_b": "left_shin", "depth": 0.001}],
+            ),
+        ),
+    ]
+    _make_run(run_unlisted, run_id="g1-mujoco-walk-hallway", sim_msgs=msgs)
+    _, manifest_path = _write_world_doc(
+        run_unlisted,
+        {"geometry": [{"name": "floor", "type": "box", "role": "floor"}]},
+    )
+    out = tmp_path / "door-unlisted-out"
+    proc = run_health(manifest_path, out)
+    assert proc.returncode == 0, proc.stderr
+    health = json.loads((out / "health.json").read_text(encoding="utf-8"))
+    failure = health["grading"]["trials"][0]["failures"][0]
+    assert failure["body"] == "left_shin"
+    assert failure["surface"] == "door_panel"
+    assert failure["classification"] == "unknown"
+
+    run_role = tmp_path / "door-role"
+    _make_run(run_role, run_id="g1-mujoco-walk-hallway", sim_msgs=msgs)
+    _, manifest_role = _write_world_doc(
+        run_role,
+        {
+            "geometry": [
+                {"name": "floor", "type": "box", "role": "floor"},
+                {"name": "door_panel", "type": "box", "role": "door"},
+            ]
+        },
+    )
+    out_role = tmp_path / "door-role-out"
+    proc_role = run_health(manifest_role, out_role)
+    assert proc_role.returncode == 0, proc_role.stderr
+    health_role = json.loads((out_role / "health.json").read_text(encoding="utf-8"))
+    failure_role = health_role["grading"]["trials"][0]["failures"][0]
+    assert failure_role["body"] == "left_shin"
+    assert failure_role["surface"] == "door_panel"
+    assert failure_role["classification"] == "declared-obstacle"
+
+
+def test_world_metadata_overrides_prefix_and_expands_stepped_ramps(tmp_path):
+    run_dir = tmp_path / "metadata"
+    msgs = [
+        (
+            0,
+            _make_sim_msg(
+                0,
+                0.0,
+                z=0.74,
+                contacts=[
+                    {"geom_a": "deck_surface", "geom_b": "left_shin", "depth": 0.001},
+                    {"geom_a": "ramp-main-step-2", "geom_b": "right_shin", "depth": 0.001},
+                ],
+            ),
+        ),
+    ]
+    _make_run(run_dir, run_id="g1-mujoco-walk-hallway", sim_msgs=msgs)
+    _, manifest_path = _write_world_doc(
+        run_dir,
+        {
+            "geometry": [
+                {"name": "deck_surface", "type": "box", "role": "ramp"},
+                {"name": "ramp-main", "type": "steps", "role": "ramp", "steps": 3},
+            ]
+        },
+    )
+    out = tmp_path / "metadata-out"
+    proc = run_health(manifest_path, out)
+    assert proc.returncode == 0, proc.stderr
+    result = json.loads((out / "result.json").read_text(encoding="utf-8"))
+    health = json.loads((out / "health.json").read_text(encoding="utf-8"))
+    assert result["scenario"]["verdict"] == "PASS"
+    assert {a["surface"] for a in health["grading"]["trials"][0]["attention"]} == {
+        "deck_surface",
+        "ramp-main-step-2",
+    }
+
+    override_dir = tmp_path / "override"
+    override_msgs = [
+        (
+            0,
+            _make_sim_msg(
+                0,
+                0.0,
+                z=0.74,
+                contacts=[{"geom_a": "stair-1", "geom_b": "left_shin", "depth": 0.001}],
+            ),
+        ),
+    ]
+    _make_run(override_dir, run_id="g1-mujoco-walk-hallway", sim_msgs=override_msgs)
+    _, override_manifest = _write_world_doc(
+        override_dir,
+        {"geometry": [{"name": "stair-1", "type": "box", "role": "obstacle"}]},
+    )
+    override_out = tmp_path / "override-out"
+    override_proc = run_health(override_manifest, override_out)
+    assert override_proc.returncode == 0, override_proc.stderr
+    override_result = json.loads((override_out / "result.json").read_text(encoding="utf-8"))
+    override_health = json.loads((override_out / "health.json").read_text(encoding="utf-8"))
+    assert override_result["scenario"]["verdict"] == "FAIL"
+    assert override_health["grading"]["trials"][0]["failures"][0]["classification"] == (
+        "declared-obstacle"
+    )
+
+
+def test_prefix_fallback_and_conflict_and_unnamed_and_foot_rules(tmp_path):
+    from livingproof_evaluator_health.grading import grade_trial, world_surfaces_from_document
+
+    report = {"trial": {"index": 1}, "threshold": {"value_m": 0.5}}
+
+    def snap(contacts, pitch_deg=0.0):
+        return {
+            "time_ns": "0",
+            "items": {
+                "base_pose": {
+                    "position": {"z": 0.74},
+                    "orientation": [1.0, 0.0, 0.0, 0.0]
+                    if pitch_deg == 0.0
+                    else _make_sim_msg(0, 0.0, z=0.74, pitch_deg=pitch_deg)["values"]["base_pose"][
+                        "orientation"
+                    ],
+                },
+                "contacts": contacts,
+            },
+        }
+
+    # Prefix fallback classifies stairs, landings, ramps, and floor bumps as walkable.
+    for surface in ("floor", "ground_plane", "stair-2", "landing-top", "ramp-ada", "bump-1"):
+        res = grade_trial(report, [snap([{"geom_a": surface, "geom_b": "left_shin"}])], "g1")
+        assert res["verdict"] == "PASS", surface
+        assert res["attention"][0]["classification"] == "prefix-walkable"
+
+    # Non-walkable prefixes fail.
+    for surface in ("wall-left", "coaming", "threshold", "debris-1", "jamb-left"):
+        res = grade_trial(report, [snap([{"geom_a": surface, "geom_b": "left_shin"}])], "g1")
+        assert res["verdict"] == "FAIL", surface
+        assert res["failures"][0]["classification"] == "prefix-obstacle"
+
+    # Conflicting roles for the same geometry name fail safe as obstacle.
+    conflict = world_surfaces_from_document(
+        {
+            "geometry": [
+                {"name": "floor", "type": "box", "role": "floor"},
+                {"name": "floor", "type": "box", "role": "obstacle"},
+            ]
+        }
+    )
+    res_conflict = grade_trial(
+        report,
+        [snap([{"geom_a": "floor", "geom_b": "left_shin"}])],
+        "g1",
+        world_surfaces=conflict,
+    )
+    assert res_conflict["verdict"] == "FAIL"
+
+    # Unnamed body on unknown surface passes when upright, fails when tilted past 45 deg.
+    assert (
+        grade_trial(report, [snap([{"geom_a": "", "geom_b": "door_panel"}])], "g1")["verdict"]
+        == "PASS"
+    )
+    assert (
+        grade_trial(report, [snap([{"geom_a": "", "geom_b": "door_panel"}], pitch_deg=50.0)], "g1")[
+            "verdict"
+        ]
+        == "FAIL"
+    )
+
+    # Foot touching unknown surface passes.
+    assert (
+        grade_trial(report, [snap([{"geom_a": "door_panel", "geom_b": "left_foot"}])], "g1")[
+            "verdict"
+        ]
+        == "PASS"
+    )
+
+
+def test_tampered_world_document_is_refused(tmp_path):
+    run_dir = tmp_path / "tampered"
+    msgs = [(0, _make_sim_msg(0, 0.0, z=0.74))]
+    _make_run(run_dir, run_id="g1-mujoco-walk-hallway", sim_msgs=msgs)
+    _, manifest_path = _write_world_doc(
+        run_dir,
+        {"geometry": [{"name": "wall-left", "type": "box", "role": "wall"}]},
+    )
+    # Tamper with world.json after recording its digest in manifest.json.
+    (run_dir / "world" / "world.json").write_text(
+        json.dumps({"geometry": [{"name": "wall-left", "type": "box", "role": "floor"}]}),
+        encoding="utf-8",
+    )
+    out = tmp_path / "tampered-out"
+    proc = run_health(manifest_path, out)
+    assert proc.returncode == 2
+    assert "SHA-256 mismatch" in proc.stderr
+    assert not out.exists()
+
+
+def test_x_world_path_escape_is_refused(tmp_path):
+    run_dir = tmp_path / "escape"
+    msgs = [(0, _make_sim_msg(0, 0.0, z=0.74))]
+    manifest_path = _make_run(run_dir, run_id="g1-mujoco-walk-hallway", sim_msgs=msgs)
+    (run_dir / "run.json").write_text(
+        json.dumps(
+            {
+                "artifacts": [
+                    {"role": "x-world", "path": "../outside-world.json"},
+                ]
+            }
+        ),
+        encoding="utf-8",
+    )
+    out = tmp_path / "escape-out"
+    proc = run_health(manifest_path, out)
+    assert proc.returncode == 2
+    assert "Unsafe evidence path" in proc.stderr
+    assert not out.exists()
+
+
+@pytest.mark.parametrize(
+    "surface",
+    ["wheel_obstacle", "console", "footprint_marker", "toebox"],
+)
+def test_unknown_robot_does_not_treat_foot_substrings_as_feet(surface):
+    from livingproof_evaluator_health.grading import grade_trial, is_foot
+
+    assert is_foot(surface, None) is False
+    assert is_foot("left_foot_1", None) is True
+    assert is_foot("right-toe", "custom-bot") is True
+    report = {"trial": {"index": 1}, "threshold": {"value_m": 0.5}}
+    snap = {
+        "time_ns": "0",
+        "items": {
+            "base_pose": {"position": {"z": 0.74}, "orientation": [1.0, 0.0, 0.0, 0.0]},
+            "contacts": [{"geom_a": surface, "geom_b": "left_shin"}],
+        },
+    }
+    res = grade_trial(report, [snap], None)
+    assert res["verdict"] == "FAIL"
+    assert res["failures"][0]["body"] == "left_shin"
+    assert res["failures"][0]["surface"] == surface
+    assert res["failures"][0]["classification"] == "unknown"
+
+
+def test_unnamed_tilted_unknown_surface_records_classification_and_label():
+    from livingproof_evaluator_health.grading import grade_trial
+
+    report = {"trial": {"index": 1}, "threshold": {"value_m": 0.5}}
+    snap = {
+        "time_ns": "0",
+        "items": {
+            "base_pose": {
+                "position": {"z": 0.74},
+                "orientation": _make_sim_msg(0, 0.0, z=0.74, pitch_deg=50.0)["values"]["base_pose"][
+                    "orientation"
+                ],
+            },
+            "contacts": [{"geom_a": "", "geom_b": "door_panel"}],
+        },
+    }
+    res = grade_trial(report, [snap], "g1")
+    assert res["verdict"] == "FAIL"
+    failure = next(f for f in res["failures"] if f["kind"] == "non_foot_obstacle_contact")
+    assert failure["body"] == "unnamed"
+    assert failure["surface"] == "door_panel"
+    assert failure["classification"] == "unknown"
+    assert "unclassified world surface door_panel" in failure["reason"]
+
+
+def test_walkable_contact_followed_by_obstacle_records_both_attention_and_failure():
+    from livingproof_evaluator_health.grading import grade_trial, world_surfaces_from_document
+
+    ws = world_surfaces_from_document(
+        {
+            "geometry": [
+                {"name": "landing-top", "type": "box", "role": "step"},
+                {"name": "wall-right", "type": "box", "role": "wall"},
+            ]
+        }
+    )
+    report = {"trial": {"index": 1}, "threshold": {"value_m": 0.5}}
+    samples = [
+        {
+            "time_ns": "100000000",
+            "items": {
+                "base_pose": {"position": {"z": 0.74}, "orientation": [1.0, 0.0, 0.0, 0.0]},
+                "contacts": [{"geom_a": "landing-top", "geom_b": "left_shin"}],
+            },
+        },
+        {
+            "time_ns": "200000000",
+            "items": {
+                "base_pose": {"position": {"z": 0.74}, "orientation": [1.0, 0.0, 0.0, 0.0]},
+                "contacts": [{"geom_a": "left_shin", "geom_b": "wall-right"}],
+            },
+        },
+    ]
+    res = grade_trial(report, samples, "g1", world_surfaces=ws)
+    assert res["verdict"] == "FAIL"
+    assert res["failures"][0]["surface"] == "wall-right"
+    assert res["attention"][0]["surface"] == "landing-top"
+
+
+def test_run_json_symlink_escape_and_directory_are_refused(tmp_path):
+    outside = tmp_path / "outside-run.json"
+    outside.write_text(json.dumps({"artifacts": []}), encoding="utf-8")
+    escape_dir = tmp_path / "run-symlink"
+    manifest_escape = _make_run(
+        escape_dir, run_id="g1-mujoco-walk-hallway", sim_msgs=[(0, _make_sim_msg(0, 0.0, z=0.74))]
+    )
+    (escape_dir / "run.json").symlink_to(outside)
+    out_escape = tmp_path / "run-symlink-out"
+    proc_escape = run_health(manifest_escape, out_escape)
+    assert proc_escape.returncode == 2
+    assert "Evidence path escapes" in proc_escape.stderr
+    assert not out_escape.exists()
+
+    dir_case = tmp_path / "run-dir"
+    manifest_dir = _make_run(
+        dir_case, run_id="g1-mujoco-walk-hallway", sim_msgs=[(0, _make_sim_msg(0, 0.0, z=0.74))]
+    )
+    (dir_case / "run.json").mkdir()
+    out_dir = tmp_path / "run-dir-out"
+    proc_dir = run_health(manifest_dir, out_dir)
+    assert proc_dir.returncode == 2
+    assert "Not a regular file" in proc_dir.stderr
+    assert not out_dir.exists()
+
+
+def test_custom_x_world_path_digest_mismatch_multiple_entries_and_dangling_symlink(tmp_path):
+    import hashlib
+
+    # Valid non-default x-world path with matching digest in manifest and run.json.
+    custom = tmp_path / "custom-x-world"
+    msgs = [
+        (
+            0,
+            _make_sim_msg(
+                0,
+                0.0,
+                z=0.74,
+                contacts=[{"geom_a": "walk_deck", "geom_b": "left_shin", "depth": 0.001}],
+            ),
+        )
+    ]
+    manifest_path = _make_run(custom, run_id="g1-mujoco-walk-hallway", sim_msgs=msgs)
+    world_path = custom / "metadata" / "scene.json"
+    world_path.parent.mkdir(parents=True)
+    raw = json.dumps({"geometry": [{"name": "walk_deck", "type": "box", "role": "ramp"}]}).encode(
+        "utf-8"
+    )
+    world_path.write_bytes(raw)
+    sha_hex = hashlib.sha256(raw).hexdigest()
+    manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+    manifest["world"] = {"id": "custom", "version": "0.1.0", "sha256": sha_hex}
+    manifest_path.write_text(json.dumps(manifest), encoding="utf-8")
+    (custom / "run.json").write_text(
+        json.dumps(
+            {
+                "world": {"sha256": sha_hex},
+                "artifacts": [
+                    {
+                        "role": "x-world",
+                        "path": "metadata/scene.json",
+                        "sha256": f"sha256:{sha_hex}",
+                    }
+                ],
+            }
+        ),
+        encoding="utf-8",
+    )
+    out = tmp_path / "custom-x-world-out"
+    proc = run_health(manifest_path, out)
+    assert proc.returncode == 0, proc.stderr
+    health = json.loads((out / "health.json").read_text(encoding="utf-8"))
+    assert health["grading"]["verdict"] == "PASS"
+    assert health["grading"]["trials"][0]["surface_classification"] == {
+        "source": "world-metadata",
+        "world_path": "metadata/scene.json",
+        "world_sha256": sha_hex,
+    }
+
+    # run.json digest disagrees with manifest.json digest.
+    (custom / "run.json").write_text(
+        json.dumps(
+            {
+                "world": {"sha256": "a" * 64},
+                "artifacts": [{"role": "x-world", "path": "metadata/scene.json"}],
+            }
+        ),
+        encoding="utf-8",
+    )
+    proc_mismatch = run_health(manifest_path, tmp_path / "mismatch-out")
+    assert proc_mismatch.returncode == 2
+    assert "SHA-256 mismatch" in proc_mismatch.stderr
+
+    # Multiple x-world artifacts are refused.
+    (custom / "run.json").write_text(
+        json.dumps(
+            {
+                "artifacts": [
+                    {"role": "x-world", "path": "metadata/scene.json"},
+                    {"role": "x-world", "path": "world/world.json"},
+                ]
+            }
+        ),
+        encoding="utf-8",
+    )
+    proc_multi = run_health(manifest_path, tmp_path / "multi-out")
+    assert proc_multi.returncode == 2
+    assert "Multiple x-world" in proc_multi.stderr
+
+    # Dangling internal symlink at world/world.json is refused instead of falling back.
+    dangling = tmp_path / "dangling"
+    manifest_dangling = _make_run(
+        dangling, run_id="g1-mujoco-walk-hallway", sim_msgs=[(0, _make_sim_msg(0, 0.0, z=0.74))]
+    )
+    (dangling / "world").mkdir()
+    (dangling / "world" / "world.json").symlink_to(dangling / "missing.json")
+    proc_dangling = run_health(manifest_dangling, tmp_path / "dangling-out")
+    assert proc_dangling.returncode == 2
+
+
+def test_empty_geometry_step_bounds_and_verify_unchanged(tmp_path):
+    from livingproof_evaluator_health.evaluate import ManifestContext
+    from livingproof_evaluator_health.grading import (
+        load_world_surfaces,
+        world_surfaces_from_document,
+    )
+
+    assert world_surfaces_from_document({}) is None
+    assert world_surfaces_from_document({"geometry": []}) is None
+    # Boolean steps values are ignored rather than treated as 1.
+    bool_ws = world_surfaces_from_document(
+        {"geometry": [{"name": "ramp-x", "type": "steps", "role": "ramp", "steps": True}]}
+    )
+    assert bool_ws is not None and "ramp-x-step-1" not in bool_ws.walkable
+    with pytest.raises(ValueError, match="exceeds maximum stepped-ramp"):
+        world_surfaces_from_document(
+            {"geometry": [{"name": "ramp-x", "type": "steps", "role": "ramp", "steps": 10_001}]}
+        )
+
+    run_dir = tmp_path / "mutation"
+    manifest_path = _make_run(
+        run_dir, run_id="g1-mujoco-walk-hallway", sim_msgs=[(0, _make_sim_msg(0, 0.0, z=0.74))]
+    )
+    _write_world_doc(run_dir, {"geometry": [{"name": "floor", "type": "box", "role": "floor"}]})
+    ctx = ManifestContext(manifest_path.parent, None)
+    manifest, _ = ctx.manifest
+    assert load_world_surfaces(ctx.evidence, manifest, context=ctx) is not None
+    ctx.verify_unchanged()
+    (run_dir / "world" / "world.json").write_text(
+        json.dumps({"geometry": [{"name": "floor", "type": "box", "role": "obstacle"}]}),
+        encoding="utf-8",
+    )
+    with pytest.raises(ValueError, match="Input changed: world.json"):
+        ctx.verify_unchanged()

@@ -140,6 +140,13 @@ class ManifestContext:
         self.manifest_path = (
             manifest_path if manifest_path is not None else evidence / "manifest.json"
         )
+        self._verified_files = []
+
+    def record_verified(self, path, expected_sha256):
+        """Record a digest-bound file read during evaluation to recheck before writing output."""
+        entry = (path, expected_sha256)
+        if entry not in self._verified_files:
+            self._verified_files.append(entry)
 
     @cached_property
     def health_provenance(self):
@@ -180,6 +187,11 @@ class ManifestContext:
                     digest(read(path, MAX_DOCUMENT_BYTES)) == expected,
                     f"Manifest changed: {path.name}",
                 )
+        for path, expected in self._verified_files:
+            require(
+                digest(read(path, MAX_DOCUMENT_BYTES)) == expected,
+                f"Input changed: {path.name}",
+            )
 
 
 def inspect_mcap(path):

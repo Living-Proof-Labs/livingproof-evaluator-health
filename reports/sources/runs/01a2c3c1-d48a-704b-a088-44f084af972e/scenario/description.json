@@ -1,0 +1,118 @@
+{
+  "$comment": "Description for descend-stairs-straight 0.1.0 on stairs-straight 0.1.0. world-source.json identifies the pinned world draft. Text only; README.md stays normative.",
+  "format": "livingproof-scenario-description/0.1",
+  "scenario": {
+    "id": "descend-stairs-straight",
+    "revision": "0.1.0"
+  },
+  "mission": {
+    "title": "Descend a straight flight of stairs",
+    "description": "The robot starts on the elevated top landing at spawn-top (z = 0.68 m) of stairs-straight 0.1.0, descends the four 0.17 m risers (0.28 m treads) to the ground floor, and crosses end-bottom without touching the side walls, straying past its route limit, or falling.",
+    "success_criteria": [
+      {
+        "evaluator": "hallway-exit-reached",
+        "text": "Reaches the exit: crosses end-bottom within the time limit."
+      },
+      {
+        "evaluator": "hallway-lateral-limit",
+        "text": "Stays on the route: never strays further from route-down than its lateral limit."
+      },
+      {
+        "evaluator": "hallway-wall-contact",
+        "text": "Clears the walls: never touches a side wall."
+      },
+      {
+        "evaluator": "hallway-fall",
+        "text": "Stays upright: the base never drops below the fall height."
+      }
+    ],
+    "grading": "One run records one continuous execution of the scenario at the exact nominal start pose. ERROR is a test-system status and INCONCLUSIVE marks missing or incomplete observations, including terrain checks whose evidence is missing (reported as not checked). Neither is a robot FAIL. If no execution completes because of test-system errors, the run is not evaluated and the grade is INSUFFICIENT_EVIDENCE.",
+    "time_limit_explained": "49 s is four times the route time at the reference speed of 0.5 m/s, plus 5 s (4 × 5.5 m ÷ 0.5 m/s + 5 s), giving headroom for controlled stair descent."
+  },
+  "world": {
+    "id": "stairs-straight",
+    "content_version": "0.1.0",
+    "title": "Straight flight of stairs with raised landing",
+    "description": "One straight 1.50 m wide walled stairwell, 6.00 m long, with 2.50 m walls and four 0.17 m risers (three 0.28 m treads plus a 0.68 m elevated top landing), pure axis-aligned boxes.",
+    "dimensions": {
+      "clear_width": {
+        "value": 1.5,
+        "unit": "m"
+      },
+      "length": {
+        "value": 6,
+        "unit": "m"
+      },
+      "wall_height": {
+        "value": 2.5,
+        "unit": "m"
+      },
+      "wall_thickness": {
+        "value": 0.15,
+        "unit": "m"
+      }
+    }
+  },
+  "parameters": {
+    "route_length": {
+      "value": 5.5,
+      "unit": "m"
+    },
+    "command_speed": {
+      "value": 0.5,
+      "unit": "m/s"
+    },
+    "time_limit": {
+      "value": 49,
+      "unit": "s",
+      "formula": "4 × route_length ÷ command_speed + 5 s"
+    },
+    "wall_clearance": {
+      "humanoid": {
+        "value": 0.05,
+        "unit": "m"
+      },
+      "quadruped": {
+        "value": 0.1,
+        "unit": "m"
+      }
+    }
+  },
+  "limits": {
+    "lateral_limit": {
+      "unit": "m",
+      "formula": "clear_width ÷ 2 − robot_width ÷ 2",
+      "inputs": {
+        "clear_width": "world clear width",
+        "robot_width": "robot profile dimensions.width"
+      },
+      "text": "How far the robot's centre may stray from route-down before its side would reach a side wall: half the clear width minus half the robot's width."
+    },
+    "fall_height": {
+      "unit": "m",
+      "formula": "locomotion.fall_base_height",
+      "inputs": {
+        "fall_base_height": "configuration profile locomotion.fall_base_height"
+      },
+      "text": "The lowest base height that still counts as upright, declared by the selected configuration."
+    },
+    "exit_segment": {
+      "unit": "m",
+      "formula": "|y| ≤ clear_width ÷ 2",
+      "inputs": {
+        "clear_width": "world clear width"
+      },
+      "text": "The exit counts only when the robot's base crosses it between the side walls, within half the clear width of the centreline."
+    },
+    "fits_width": {
+      "unit": "m",
+      "formula": "robot_width + 2 × wall_clearance ≤ clear_width",
+      "inputs": {
+        "robot_width": "robot profile dimensions.width",
+        "wall_clearance": "parameters.wall_clearance for the robot class",
+        "clear_width": "world clear width"
+      },
+      "text": "Checked before any run: the robot fits when its width plus the wall clearance on each side (0.05 m for a humanoid, 0.10 m for a quadruped) is at most the clear width. A robot that does not fit is UNSUPPORTED, not run."
+    }
+  }
+}

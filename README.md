@@ -78,20 +78,30 @@ Health grades the recorded posture of each trial:
 
 - **FAIL** when, at any recorded point, the base height drops below the robot's
   recorded fall base height, the body tilt exceeds the 45 degree upright tilt
-  limit, or a named non-foot body touches a world surface that is not a walking
-  surface (`floor*` or `ground*`), such as the coaming of the watertight doorway.
-  An unnamed MuJoCo contact with a non-walking surface counts only while the body
-  is tipped past 45 degrees, matching the robot adapters.
+  limit, or a named non-foot body touches a non-walkable or unknown world surface
+  (such as a wall, doorway coaming, threshold, obstacle, or an unclassified
+  surface like a door panel).
+  An unnamed MuJoCo contact with a non-walkable or unknown surface counts only
+  while the body is tipped past 45 degrees, matching the robot adapters.
 - **INCONCLUSIVE** when no failure is observed but base height or orientation is
   missing or partial, posture samples are more than 1 second apart, or no fall
   base height is declared. Missing posture is never a healthy PASS.
 - **PASS** when the required posture data is present and none of the failures
   above is observed.
 
-Named non-foot contact with a walking surface, such as a shin or calf brushing
-the floor, stays an attention item and does not fail Health. Normal foot
-contacts, host vitals, and hardware telemetry that simulation does not record
-(torque, current, temperature, battery) do not fail robot Health.
+World surfaces are classified from declared `world.json` geometry metadata
+(`floor`, `step`, and `ramp` roles are walkable; `wall`, `obstacle`, `coaming`,
+`threshold`, and any other role are obstacles). Name prefixes
+(`floor*`, `ground*`, `stair*`, `step*`, `landing*`, `ramp*`, `bump*`) are used
+only when no world geometry metadata is present. Any surface that is neither
+declared walkable nor matched by a walkable fallback prefix is treated as an
+obstacle by default.
+
+Named non-foot contact with a walkable surface, such as a shin or calf brushing
+the floor, a stair tread, a landing, or a ramp, stays an attention item and does
+not fail Health. Normal foot contacts, host vitals, and hardware telemetry that
+simulation does not record (torque, current, temperature, battery) do not fail
+robot Health.
 
 A Health FAIL makes the overall run FAIL even when Scenario passes. Advisory
 mode is an explicit opt-in (`--advisory`) and does not change the run verdict.
