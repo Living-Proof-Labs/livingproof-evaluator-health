@@ -55,28 +55,24 @@ clean-install the wheel and source archive from that tag. The immutable GitHub
 Release carries both files and their checksums. The PyPI workflow separately
 publishes the verified package. These jobs do not depend on Pages.
 
-**Live manual.** Production and deployment are paused while
-[#45](https://github.com/Living-Proof-Labs/livingproof-evaluator-health/issues/45)
-tracks report-preserving publication. The current Pages deploy uses a whole-site
-artifact, so sending up documentation alone would remove the existing
-`/reports/` tree. Do not rerun the retired Reports Action or reset its history to
-publish newer documentation. The archived report keeps its own provenance even
-after the manual advances.
+**Live manual and reports.** After the immutable release is published, the
+Documentation workflow builds the released manual and the Health demonstration
+reports from the recorded runs in `reports/sources/`, then deploys the combined
+site to Pages from protected main. It also stores the release Pages bundle that
+pull request previews restore, so previews keep the released manual and reports.
+The post-deploy smoke checks the manual identity and that the published reports
+record the release and show a Health PASS and a Health FAIL.
 
-Before restoring publication, review the exact Pages artifact and a rollback
-artifact. Check that the manual identifies the intended published tag and
-commit, and that the legacy report routes, provenance and available evidence
-remain unchanged. The deployment must use a protected-main artifact, not a PR
-preview. Serialize production deployments and recheck current main before the
-publish step. Afterward check the live version and source, navigation, search,
-branding and archived report. A failed smoke test does not roll back Pages.
+The archived v1.5.0 G1 report remains byte-for-byte at its original address under
+`reports/unitree-g1/`. The manual **Retained Health manual** workflow still expects
+the old archived reports index, so it refuses to publish once the new reports are
+live; use the Documentation workflow instead.
 
 The [live build identity](https://docs.livingprooflabs.com/livingproof-evaluator-health/build.json)
-and the archived report's
+identifies the deployed manual release. The reports
 [publication record](https://docs.livingprooflabs.com/livingproof-evaluator-health/reports/publication.json)
-describe different things: the manual build and the original report producer.
-Check them separately rather than requiring the archived producer to match a
-new manual release.
+identifies the release and the Health and Reporter versions that built the
+published reports.
 
 ## Merge queue checks
 

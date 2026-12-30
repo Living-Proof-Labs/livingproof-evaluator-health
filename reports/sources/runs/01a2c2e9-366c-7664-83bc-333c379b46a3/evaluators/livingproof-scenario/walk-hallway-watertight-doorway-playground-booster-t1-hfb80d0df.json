@@ -1,0 +1,155 @@
+{
+  "format": "livingproof-evaluator-result/1.1.0",
+  "evaluator": {
+    "id": "livingproof-scenario",
+    "version": "2.7.14",
+    "kind": "scenario",
+    "execution": "deterministic",
+    "display_name": "Scenario",
+    "publisher": "Living Proof Labs",
+    "icon": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\" fill=\"none\"><g stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M7 5.5L10.5 9L16.5 3\"/><rect x=\"4\" y=\"9\" width=\"16\" height=\"11\" rx=\"4\"/></g><g fill=\"currentColor\"><circle cx=\"8.5\" cy=\"14.5\" r=\"1.5\"/><circle cx=\"15.5\" cy=\"14.5\" r=\"1.5\"/></g></svg>"
+  },
+  "inputs": [
+    {
+      "role": "observation",
+      "uri": "trials/walk-hallway-watertight-doorway-playground-booster-t1-hfb80d0df/trial.json",
+      "sha256": "5a65f821561564e91e7602539454a9ec70e4cc4dd722d5490f0b4680202094a1"
+    },
+    {
+      "role": "manifest",
+      "uri": "manifest.json",
+      "sha256": "ef1e49e127a11f398aa40cff96f9d405f67cc360dec2d87533b8696cdf315d16"
+    },
+    {
+      "role": "thresholds",
+      "uri": "thresholds.json",
+      "sha256": "11001a093df64989790c7c9ce1da6cdd50c0b688d24d2aa5c6337dff20041e4e"
+    },
+    {
+      "role": "evaluator-output",
+      "uri": "path-map.svg",
+      "sha256": "e9115bf2435465f590591385adb1310dd21dfcea5039e077ba5dbda97770bde4"
+    }
+  ],
+  "timestamps": {
+    "started_at": "2026-12-29T17:46:50Z",
+    "completed_at": "2026-12-29T17:46:50Z"
+  },
+  "scenario": {
+    "trial_id": "walk-hallway-watertight-doorway-playground-booster-t1-hfb80d0df",
+    "steps": [
+      {
+        "id": "hallway-exit-reached",
+        "title": "Reaches the exit in time",
+        "description": "Checks that the robot crosses the exit within 49.00 s.",
+        "verdict": "INCONCLUSIVE",
+        "summary": "the recording ends at 5.52 s, before the 49.00 s limit, without crossing the exit"
+      },
+      {
+        "id": "sill-crossed",
+        "title": "Crosses the threshold or coaming",
+        "description": "Checks that the robot's base passes beyond the threshold or coaming along the traversal direction.",
+        "verdict": "PASS",
+        "summary": "base crossed coaming (coaming) in direction +x at 5.38 s",
+        "details": {
+          "time": 5.38
+        }
+      },
+      {
+        "id": "sill-contact",
+        "title": "Keeps clear of obstacles and sills",
+        "description": "Checks that the robot makes no contact, or no contact deeper than the limit, with the obstacles, thresholds and coamings it names.",
+        "verdict": "FAIL",
+        "summary": "contact with coaming (coaming) at 4.48 s, depth 0.00 m (93 coaming contact samples)",
+        "details": {
+          "observed": 0.004964577244604134,
+          "threshold": 0.0,
+          "margin": -0.004964577244604134,
+          "unit": "m",
+          "time": 4.48
+        }
+      },
+      {
+        "id": "doorway-jamb-contact",
+        "title": "Keeps clear of obstacles and sills",
+        "description": "Checks that the robot makes no contact, or no contact deeper than the limit, with the obstacles, thresholds and coamings it names.",
+        "verdict": "PASS",
+        "summary": "no contact with jamb-left (obstacle), jamb-right (obstacle)",
+        "details": {
+          "observed": 0.0,
+          "threshold": 0.0,
+          "margin": 0.0,
+          "unit": "m"
+        }
+      },
+      {
+        "id": "hallway-lateral-limit",
+        "title": "Stays near the route",
+        "description": "Checks that the robot stays within 0.4795 m of the route.",
+        "verdict": "PASS",
+        "summary": "lateral 0.12 m <= 0.4795 m, largest at 5.52 s",
+        "details": {
+          "observed": 0.12126409976545989,
+          "threshold": 0.4795,
+          "margin": 0.358236,
+          "unit": "m",
+          "time": 5.52
+        }
+      },
+      {
+        "id": "hallway-wall-contact",
+        "title": "Keeps clear of the walls",
+        "description": "Checks that the robot makes no contact with any wall during the trial.",
+        "verdict": "PASS",
+        "summary": "no wall contact",
+        "details": {
+          "observed": 0,
+          "threshold": 0,
+          "margin": 0,
+          "unit": "contacts"
+        }
+      },
+      {
+        "id": "hallway-fall",
+        "title": "Stays upright",
+        "description": "Checks that the robot base stays at or above 0.44 m.",
+        "verdict": "FAIL",
+        "summary": "base height 0.42 m < 0.44 m at 5.52 s",
+        "details": {
+          "observed": 0.4208140881113863,
+          "threshold": 0.44,
+          "margin": -0.019186,
+          "unit": "m",
+          "time": 5.52
+        }
+      }
+    ]
+  },
+  "descriptor": {
+    "title": "Scenario",
+    "short_title": "Scenario",
+    "icon": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\" fill=\"none\"><g stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M7 5.5L10.5 9L16.5 3\"/><rect x=\"4\" y=\"9\" width=\"16\" height=\"11\" rx=\"4\"/></g><g fill=\"currentColor\"><circle cx=\"8.5\" cy=\"14.5\" r=\"1.5\"/><circle cx=\"15.5\" cy=\"14.5\" r=\"1.5\"/></g></svg>",
+    "icon_accessible_name": "Scenario",
+    "purpose": "Checks each step of the scenario against the limits in its spec.",
+    "version": "2.7.14",
+    "tier": "verdict",
+    "findings": [
+      {
+        "text": "Keeps clear of obstacles and sills: contact with coaming (coaming) at 4.48 s, depth 0.00 m (93 coaming contact samples)",
+        "severity": "Needs attention",
+        "tier": "verdict",
+        "reported_by": "Scenario",
+        "time": "4.48 s",
+        "trial": "walk-hallway-watertight-doorway-playgrou"
+      },
+      {
+        "text": "Stays upright: base height 0.42 m below 0.44 m at 5.52 s",
+        "severity": "Needs attention",
+        "tier": "verdict",
+        "reported_by": "Scenario",
+        "time": "5.52 s",
+        "trial": "walk-hallway-watertight-doorway-playgrou"
+      }
+    ]
+  }
+}

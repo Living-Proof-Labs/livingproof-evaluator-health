@@ -15,6 +15,10 @@ from identity import validate
 REPO = "https://github.com/Living-Proof-Labs/livingproof-evaluator-health"
 
 
+def kind_edition(kind):
+    return {"release": "release", "candidate": "preview"}.get(kind, "development")
+
+
 def output(*args):
     return subprocess.check_output(args, text=True).strip()
 
@@ -44,6 +48,8 @@ if os.environ.get("DOCS_KIND") == "release":
 identity = validate(sha, dirty, package, os.environ, tag_commit)
 identity.update(
     {
+        # The shared PR preview publisher restores only bundles whose edition is "release".
+        "edition": kind_edition(identity["kind"]),
         "source_commit": sha,
         "source_dirty": dirty,
         "package_version": package,

@@ -84,15 +84,30 @@ def check(base, commit, version=None, reports=False, retained_archive=False):
             version is not None and publication.get("release_tag") != "v" + version
         ):
             raise ValueError("Wrong reports release provenance")
-        detail = publication["detail"]
-        if not re.fullmatch(r"[A-Za-z0-9_-]+/[A-Za-z0-9_-]+/runs/[0-9]+/index\.html", detail):
-            raise ValueError("Unsafe report detail link")
-        if detail.split("/")[3] != str(publication["verify_run"]):
-            raise ValueError("Wrong report run")
-        for path in ("reports/index.html", "reports/" + detail):
-            html = fetch(path).decode()
-            if not html or (path.endswith(detail) and "Health" not in html):
-                raise ValueError("Missing published report content")
+        runs = publication.get("runs")
+        if not isinstance(runs, list) or not runs:
+            raise ValueError("Reports publication record lists no runs")
+        verdicts = set()
+        for entry in runs:
+            run_id = entry.get("id", "")
+            if not re.fullmatch(r"[0-9a-f-]{36}", run_id):
+                raise ValueError("Unsafe report run id")
+            verdicts.add(entry.get("health_verdict"))
+            manifest = json.loads(fetch(f"reports/runs/{run_id}/run.json"))
+            health = [
+                e for e in manifest.get("evaluators", []) if e.get("id") == "livingproof-health"
+            ]
+            if len(health) != 1 or health[0].get("version") != publication.get("health_version"):
+                raise ValueError(f"Run {run_id} does not record the published Health version")
+            if health[0].get("verdict") != entry.get("health_verdict"):
+                raise ValueError(f"Run {run_id} Health verdict differs from the publication record")
+            if not fetch(f"reports/runs/{run_id}/evaluators/livingproof-health/result.json"):
+                raise ValueError(f"Run {run_id} is missing its Health result")
+        if not {"PASS", "FAIL"} <= verdicts:
+            raise ValueError("Reports must show a Health PASS and a Health FAIL")
+        index = fetch("reports/index.html").decode()
+        if "app.js" not in index:
+            raise ValueError("Missing interactive reports index")
     print(f"PASS: served manual {commit}; landing, reference, identity and assets")
 
 
