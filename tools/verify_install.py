@@ -182,6 +182,7 @@ with tempfile.TemporaryDirectory(prefix="health-install-") as directory:
         str(current / "mcap"),
         "--out",
         str(advisory_output),
+        "--advisory",
         cwd=root,
     )
     envelope = json.loads(advisory_output.read_text())
@@ -202,6 +203,21 @@ with tempfile.TemporaryDirectory(prefix="health-install-") as directory:
     assert "No robot health telemetry" in advisory["details"]
     current_replay = json.loads((advisory_output.parent / "health.json").read_text())
     assert current_replay["trials"][0]["simulator"]["sample_count"] == 574
+    graded_output = root / "graded/result.json"
+    run(
+        *advisory_cli,
+        str(current / "manifest.json"),
+        "--media",
+        str(current / "mcap"),
+        "--out",
+        str(graded_output),
+        cwd=root,
+    )
+    graded = json.loads(graded_output.read_text())
+    assert graded["format"] == implementation["result"]
+    assert "advisory" not in graded
+    assert graded["scenario"]["verdict"] in {"PASS", "FAIL", "INCONCLUSIVE"}
+    assert "verdict" not in graded and "grade" not in graded
     refusal_output = root / "refused/result.json"
     refused = subprocess.run(
         [*advisory_cli, str(current / "manifest.json"), "--out", str(refusal_output)],

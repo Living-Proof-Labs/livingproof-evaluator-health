@@ -452,5 +452,4 @@ def apply_grading(result: dict[str, Any], grading: dict[str, Any]) -> dict[str, 
         )
     else:
         descriptor.pop("success_copy", None)
-    descriptor["tier"] = "verdict"
     return advisory
