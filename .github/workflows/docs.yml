@@ -328,7 +328,7 @@ jobs:
           'livingproof-reporter==5.16.11' 'livingproof-verifier==20.19.10' 'livingproof-booster-t1' 'livingproof-unitree-g1'
           'livingproof-unitree-go1'
       - name: Build the Health demonstration reports with the released Health evaluator
-        run: bash tools/tooling uv run --locked --no-sync --no-python-downloads python tools/docs/demo_reports.py artifacts/site/reports
+        run: bash tools/tooling -e RELEASE_TAG -e RELEASE_COMMIT uv run --locked --no-sync --no-python-downloads python tools/docs/demo_reports.py artifacts/site/reports
       - uses: actions/upload-pages-artifact@56afc609e74202658d3ffba0e8f6dda462b719fa # v3.0.1
         with:
           name: github-pages-${{ github.run_attempt }}
