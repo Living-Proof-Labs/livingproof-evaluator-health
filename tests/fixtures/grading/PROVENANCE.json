@@ -13,7 +13,8 @@
         "observation/host-health.json": "sha256:893ce4f4126a6a69a9fb0ba375120f728dd96e633e8f598cb6ee1490385a9afb",
         "observation/observations.mcap": "sha256:53eb0cfbdcb504cfb57ac3315cecd010cf62dde085af50d70ff0671f2be5288a",
         "observation/sim-observations.mcap": "sha256:97f8b4a40ef9b66b27cce011db39b3ec82dbeb6233b7ba85e9fdf7099574e3a1",
-        "run.json": "sha256:96f23855402d8d4e6c06477fa37762c758fc1611359b20f64609c82c3c90f621"
+        "run.json": "sha256:96f23855402d8d4e6c06477fa37762c758fc1611359b20f64609c82c3c90f621",
+        "world/world.json": "sha256:a2c9566d85c699af2d522105c8115f2d041421adb33e489cffa724371838d864"
       }
     },
     "t1-gazebo-watertight-doorway": {
@@ -27,7 +28,8 @@
         "observation/host-health.json": "sha256:09ccc1f5aa6c74338b2ee26b1600e701f13c98b397882da38bfe0f490a3d1330",
         "observation/observations.mcap": "sha256:e48a6bd5f98fd1e8d500c9b52a13a1689534045c4580b9004ab4f0b7c0f1964b",
         "observation/sim-observations.mcap": "sha256:0a6617700754798c6df8af38cc92848df7219df1d6119ce1748134b0e0ff2398",
-        "run.json": "sha256:5cf2fdb591bddc27fae985ae17a0ac01b04702c641ec0ed2e129db76f8c78bef"
+        "run.json": "sha256:5cf2fdb591bddc27fae985ae17a0ac01b04702c641ec0ed2e129db76f8c78bef",
+        "world/world.json": "sha256:a2c9566d85c699af2d522105c8115f2d041421adb33e489cffa724371838d864"
       }
     },
     "go1-gazebo-watertight-doorway": {
@@ -41,7 +43,8 @@
         "observation/host-health.json": "sha256:0e3d9714e8779244115ffc13f27d63ccb91582c5793132e1f7074b98e0fc244d",
         "observation/observations.mcap": "sha256:98e3c4f430330c77398d5c79045d334f640e4c848d5d4158b0f30a911ce6ca52",
         "observation/sim-observations.mcap": "sha256:8b4645023357131949aec7f34062e0896a173017703f6163229aad3c7f021899",
-        "run.json": "sha256:8a0dc0254aae55d13559ecb0ddf532763b61346bf637ba0156881db57cfc9ffa"
+        "run.json": "sha256:8a0dc0254aae55d13559ecb0ddf532763b61346bf637ba0156881db57cfc9ffa",
+        "world/world.json": "sha256:a2c9566d85c699af2d522105c8115f2d041421adb33e489cffa724371838d864"
       }
     },
     "t1-mujoco-doorway-90cm-nominal": {
@@ -55,7 +58,8 @@
         "observation/host-health.json": "sha256:f43a661719ae258531c3380b3e83b00250ea75adfc4886beb2fb15e56db4316a",
         "observation/observations.mcap": "sha256:77212073421ef7c95b2a1218b9e74c8fd6567418df57cab10c31e401d216b46c",
         "observation/sim-observations.mcap": "sha256:8329ff9473acfee0e049d44c7767b252df8b0ee40e2c2ecc5ecc7fa100269a5d",
-        "run.json": "sha256:eafd39061cfb9f821a849b199018ec8a4061239bd0d37cac317b495a2b77977f"
+        "run.json": "sha256:eafd39061cfb9f821a849b199018ec8a4061239bd0d37cac317b495a2b77977f",
+        "world/world.json": "sha256:33503a70babe0caa9da55ba6ea775fd4bfbb637b83401cf2dea18cb438bec496"
       }
     },
     "g1-mujoco-walk-corner-left": {
@@ -69,7 +73,8 @@
         "observation/host-health.json": "sha256:8fcd35d4ce316b53023f5bf90725a983be263f8a58d542345aec2f7c00975bf9",
         "observation/observations.mcap": "sha256:7ace20373828775f4fe04becb2fa08eef7aeb2c7c4b2c887ee263ec83c35935d",
         "observation/sim-observations.mcap": "sha256:a572148133d1ff860f6fcc96946b7da857c749f045319c3f33055c1605b3f023",
-        "run.json": "sha256:0e8ac2a367e613a0e16ebcc63e73d35c50f0c097a3ae2c87ad6aba441945fcc6"
+        "run.json": "sha256:0e8ac2a367e613a0e16ebcc63e73d35c50f0c097a3ae2c87ad6aba441945fcc6",
+        "world/world.json": "sha256:9f9157a5365d434456f6fc81cfe30f7fe578e29a9e94954a240ba51bfdc5812b"
       }
     },
     "mock-missing-posture": {

@@ -868,3 +868,184 @@ def test_empty_geometry_step_bounds_and_verify_unchanged(tmp_path):
     )
     with pytest.raises(ValueError, match="Input changed: world.json"):
         ctx.verify_unchanged()
+
+
+def test_fixtures_with_world_metadata_use_declared_classification(tmp_path):
+    for name in (
+        "g1-mujoco-walk-corner-left",
+        "go1-gazebo-watertight-doorway",
+        "t1-gazebo-watertight-doorway",
+        "t1-mujoco-doorway-90cm-nominal",
+        "t1-mujoco-watertight-doorway",
+    ):
+        _result, health = evaluate_fixture(tmp_path, name)
+        sc = health["grading"]["trials"][0]["surface_classification"]
+        assert sc["source"] == "world-metadata", name
+        assert sc["world_path"] == "world/world.json", name
+
+
+def test_missing_declared_or_pinned_world_document_is_refused(tmp_path):
+    # Pinned manifest world.sha256 without world/world.json must fail closed.
+    pinned = tmp_path / "pinned-missing"
+    manifest_pinned = _make_run(
+        pinned, run_id="g1-mujoco-walk-hallway", sim_msgs=[(0, _make_sim_msg(0, 0.0, z=0.74))]
+    )
+    manifest = json.loads(manifest_pinned.read_text(encoding="utf-8"))
+    manifest["world"] = {"id": "custom", "version": "0.1.0", "sha256": "a" * 64}
+    manifest_pinned.write_text(json.dumps(manifest), encoding="utf-8")
+    proc_pinned = run_health(manifest_pinned, tmp_path / "pinned-missing-out")
+    assert proc_pinned.returncode == 2
+    assert "Declared world document is missing" in proc_pinned.stderr
+
+    # Conflicting digests fail even when world/world.json is absent.
+    (pinned / "run.json").write_text(
+        json.dumps(
+            {
+                "world": {"sha256": "a" * 64},
+                "artifacts": [{"role": "x-world", "path": "world/world.json", "sha256": "b" * 64}],
+            }
+        ),
+        encoding="utf-8",
+    )
+    proc_conflict = run_health(manifest_pinned, tmp_path / "conflict-missing-out")
+    assert proc_conflict.returncode == 2
+    assert "SHA-256 mismatch" in proc_conflict.stderr
+
+    # Internal symlink pointing to a missing directory with declared x-world fails closed.
+    broken_dir = tmp_path / "broken-dir"
+    manifest_broken = _make_run(
+        broken_dir, run_id="g1-mujoco-walk-hallway", sim_msgs=[(0, _make_sim_msg(0, 0.0, z=0.74))]
+    )
+    (broken_dir / "meta").symlink_to(broken_dir / "missing-dir")
+    (broken_dir / "run.json").write_text(
+        json.dumps({"artifacts": [{"role": "x-world", "path": "meta/scene.json"}]}),
+        encoding="utf-8",
+    )
+    proc_broken = run_health(manifest_broken, tmp_path / "broken-dir-out")
+    assert proc_broken.returncode == 2
+    assert "Declared world document is missing" in proc_broken.stderr
+
+    # Whitespace-padded x-world path resolves after stripping.
+    padded = tmp_path / "padded"
+    manifest_padded = _make_run(
+        padded, run_id="g1-mujoco-walk-hallway", sim_msgs=[(0, _make_sim_msg(0, 0.0, z=0.74))]
+    )
+    sha_hex, _ = _write_world_doc(
+        padded, {"geometry": [{"name": "floor", "type": "box", "role": "floor"}]}
+    )
+    (padded / "run.json").write_text(
+        json.dumps(
+            {"artifacts": [{"role": "x-world", "path": " world/world.json ", "sha256": sha_hex}]}
+        ),
+        encoding="utf-8",
+    )
+    padded_out = tmp_path / "padded-out"
+    proc_padded = run_health(manifest_padded, padded_out)
+    assert proc_padded.returncode == 0, proc_padded.stderr
+    padded_health = json.loads((padded_out / "health.json").read_text(encoding="utf-8"))
+    sc = padded_health["grading"]["trials"][0]["surface_classification"]
+    assert sc == {
+        "source": "world-metadata",
+        "world_path": "world/world.json",
+        "world_sha256": sha_hex,
+    }
+
+
+def test_retargeted_internal_world_symlink_is_detected_by_verify_unchanged(tmp_path):
+    import hashlib
+
+    from livingproof_evaluator_health.evaluate import ManifestContext
+    from livingproof_evaluator_health.grading import load_world_surfaces
+
+    run_dir = tmp_path / "retarget"
+    manifest_path = _make_run(
+        run_dir, run_id="g1-mujoco-walk-hallway", sim_msgs=[(0, _make_sim_msg(0, 0.0, z=0.74))]
+    )
+    world_dir = run_dir / "world"
+    world_dir.mkdir()
+    doc_a = world_dir / "a.json"
+    doc_b = world_dir / "b.json"
+    raw_a = json.dumps({"geometry": [{"name": "wall-left", "type": "box", "role": "wall"}]}).encode(
+        "utf-8"
+    )
+    doc_a.write_bytes(raw_a)
+    doc_b.write_text(
+        json.dumps({"geometry": [{"name": "wall-left", "type": "box", "role": "floor"}]}),
+        encoding="utf-8",
+    )
+    link = world_dir / "world.json"
+    link.symlink_to(doc_a)
+    manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+    manifest["world"] = {
+        "id": "custom",
+        "version": "0.1.0",
+        "sha256": hashlib.sha256(raw_a).hexdigest(),
+    }
+    manifest_path.write_text(json.dumps(manifest), encoding="utf-8")
+
+    ctx = ManifestContext(manifest_path.parent, None)
+    loaded, _ = ctx.manifest
+    assert load_world_surfaces(ctx.evidence, loaded, context=ctx) is not None
+    ctx.verify_unchanged()
+    link.unlink()
+    link.symlink_to(doc_b)
+    with pytest.raises(ValueError, match="Input changed: world.json"):
+        ctx.verify_unchanged()
+
+
+def test_robot_aliases_prefix_delimiters_and_unknown_contact_ordering():
+    from livingproof_evaluator_health.grading import grade_trial, is_foot
+
+    assert is_foot("left_ankle_roll_link_geom_0", "unitree-g1") is True
+    assert is_foot("left_ankle_roll_link_geom_0", "G1") is True
+    assert is_foot("FL_geom_0", "unitree-go1") is True
+    assert is_foot("FL_geom_0", "Go1") is True
+    assert is_foot("left_foot_link", "booster-t1") is True
+    assert is_foot("left_foot_link", "t1") is True
+
+    report = {"trial": {"index": 1}, "threshold": {"value_m": 0.5}}
+
+    def snap(contacts):
+        return {
+            "time_ns": "0",
+            "items": {
+                "base_pose": {"position": {"z": 0.74}, "orientation": [1.0, 0.0, 0.0, 0.0]},
+                "contacts": contacts,
+            },
+        }
+
+    # Alias-normalized foot touching a wall stays a pass.
+    assert (
+        grade_trial(
+            report,
+            [snap([{"geom_a": "left_ankle_roll_link_geom_0", "geom_b": "wall-left"}])],
+            "unitree-g1",
+        )["verdict"]
+        == "PASS"
+    )
+    # bumper_front must not collide with the bump walking prefix.
+    bumper_wall = grade_trial(
+        report, [snap([{"geom_a": "bumper_front", "geom_b": "wall-left"}])], None
+    )
+    assert bumper_wall["verdict"] == "FAIL"
+    assert bumper_wall["failures"][0]["body"] == "bumper_front"
+    assert bumper_wall["failures"][0]["surface"] == "wall-left"
+    # Unknown robot: toe-rail touching left_shin must fail, not be skipped as a foot.
+    toe_rail = grade_trial(report, [snap([{"geom_a": "left_shin", "geom_b": "toe-rail"}])], None)
+    assert toe_rail["verdict"] == "FAIL"
+    assert toe_rail["failures"][0]["body"] == "left_shin"
+    assert toe_rail["failures"][0]["surface"] == "toe-rail"
+    # Known robot: exact foot touching an obstacle containing a body token stays a pass.
+    assert (
+        grade_trial(report, [snap([{"geom_a": "hand_rail", "geom_b": "left_foot"}])], "g1")[
+            "verdict"
+        ]
+        == "PASS"
+    )
+    # Gazebo robot geom takes body role even when obstacle contains a body token sorting earlier.
+    gz_body = grade_trial(
+        report, [snap([{"geom_a": "hand_rail", "geom_b": "left_shin_geom_0"}])], "g1"
+    )
+    assert gz_body["verdict"] == "FAIL"
+    assert gz_body["failures"][0]["body"] == "left_shin_geom_0"
+    assert gz_body["failures"][0]["surface"] == "hand_rail"
