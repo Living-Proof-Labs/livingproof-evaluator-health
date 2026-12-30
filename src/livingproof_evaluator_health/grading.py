@@ -1,23 +1,30 @@
 # SPDX-License-Identifier: Apache-2.0
-"""Graded robot Health verdicts (livingproof-evaluator-health#419).
+"""Graded robot Health verdicts (livingproof-evaluator-health#419, #425).
 
 Health grades the recorded robot posture by default:
 
 - FAIL when, at any point in a trial, the base height drops below the robot's
   recorded fall base height, the body tilt exceeds the 45 degree upright tilt
-  limit, or a named non-foot robot body touches a world surface that is not a
-  walking surface (floor or ground), such as the coaming of the watertight
-  doorway.
+  limit, or a named non-foot robot body touches a non-walkable or unknown world
+  surface (such as a wall, doorway coaming, threshold, obstacle, or an
+  unclassified surface like a door panel).
 - INCONCLUSIVE when no failure is observed but the required posture data (base
   height and orientation) is missing, partial, stale, or has no declared fall
   threshold. Missing data is never a healthy PASS.
 - PASS otherwise.
 
-Named non-foot contact with a walking surface (for example a shin or calf
-brushing the floor) stays an attention item and does not fail Health, and
-neither do normal foot contacts or hardware telemetry that simulation does not
-record (torque, current, temperature, battery). Host vitals never fail robot
-Health.
+World surfaces are classified from declared `world.json` geometry metadata
+(`floor`, `step`, and `ramp` roles are walkable; `wall`, `obstacle`, `coaming`,
+`threshold`, and any other role are obstacles). Name prefixes are used only when
+no world geometry metadata is present. Any surface that is neither declared
+walkable nor matched by a walkable fallback prefix is treated as an obstacle by
+default so new obstacle geometry cannot be skipped silently.
+
+Named non-foot contact with a walkable surface (for example a shin or calf
+brushing the floor, a stair tread, a landing, or a ramp) stays an attention item
+and does not fail Health, and neither do normal foot contacts or hardware
+telemetry that simulation does not record (torque, current, temperature,
+battery). Host vitals never fail robot Health.
 
 The verdict travels in the result as scenario.verdict. That is the marker
 livingproof-verifier reads for a grading: none evaluator that states a verdict:
@@ -31,8 +38,23 @@ explicit opt-in (--advisory) that writes the previous advisory result.
 from __future__ import annotations
 
 import itertools
+import json
+import re
+from dataclasses import dataclass
+from pathlib import Path
 from typing import Any
 
+from .evaluate import (
+    MAX_DOCUMENT_BYTES,
+    ManifestContext,
+    child,
+    digest,
+    invalid_constant,
+    pairs,
+    read,
+    require,
+    sha,
+)
 from .metrics import _finite, _pick_sensor
 from .timeline import _tilt_degrees
 
@@ -42,7 +64,10 @@ _TILT_TOLERANCE_DEG = 1e-9
 # posture between samples unobserved, so the trial cannot be graded PASS.
 STALE_GAP_NS = 1_000_000_000
 
-WALKING_SURFACE_PREFIXES = ("floor", "ground")
+WALKABLE_ROLES = frozenset({"floor", "step", "ramp"})
+_MAX_STEPPED_RAMP_STEPS = 10_000
+
+WALKING_SURFACE_PREFIXES = ("floor", "ground", "stair", "step", "landing", "ramp", "bump")
 WORLD_PREFIXES = (
     "floor",
     "ground",
@@ -61,6 +86,42 @@ WORLD_PREFIXES = (
 )
 _GAZEBO_GEOM_SUFFIX = "_geom_"
 _FOOT_TOKENS = ("foot", "toe", "sole", "heel")
+_TOKEN_SPLIT = re.compile(r"[_-]+")
+_ROBOT_BODY_TOKENS = frozenset(
+    {
+        "arm",
+        "back",
+        "base",
+        "body",
+        "calf",
+        "chassis",
+        "chest",
+        "collar",
+        "elbow",
+        "fl",
+        "forearm",
+        "fr",
+        "hand",
+        "head",
+        "hip",
+        "knee",
+        "leg",
+        "link",
+        "neck",
+        "pelvis",
+        "rl",
+        "rr",
+        "shank",
+        "shin",
+        "shoulder",
+        "thigh",
+        "torso",
+        "trunk",
+        "upperarm",
+        "waist",
+        "wrist",
+    }
+)
 
 _GO1_FEET = frozenset({"FL", "FR", "RL", "RR"})
 _G1_FEET = frozenset({"left_foot", "right_foot"})
@@ -73,11 +134,145 @@ _T1_FOOT_LINKS = frozenset({"left_foot_link", "right_foot_link"})
 
 POLICY = (
     "Health FAIL: base height below the recorded fall base height, body tilt above "
-    f"{MAX_TILT_DEG:g} deg, or a named non-foot body touching a world surface other than "
-    "a walking surface (floor or ground), at any point in the trial. Non-foot contact "
-    "with a walking surface, foot contacts, host vitals and unrecorded hardware "
-    "telemetry do not fail Health. Missing, partial or stale posture data is INCONCLUSIVE."
+    f"{MAX_TILT_DEG:g} deg, or a named non-foot body touching a non-walkable or unknown "
+    "world surface (any surface not classified as floor, step or ramp), at any point in "
+    "the trial. Non-foot contact with a walkable surface, foot contacts, host vitals and "
+    "unrecorded hardware telemetry do not fail Health. Missing, partial or stale posture "
+    "data is INCONCLUSIVE."
 )
+
+
+@dataclass(frozen=True)
+class WorldSurfaces:
+    """Walkable and obstacle surface names declared by a trial's world.json."""
+
+    walkable: frozenset[str]
+    obstacles: frozenset[str]
+    source: str | None = None
+    sha256: str | None = None
+
+
+def world_surfaces_from_document(
+    world_doc: dict[str, Any],
+    *,
+    source: str | None = None,
+    sha256: str | None = None,
+) -> WorldSurfaces | None:
+    """Extract walkable and obstacle surface names from a parsed world.json object."""
+    geometry = world_doc.get("geometry")
+    if not isinstance(geometry, list) or not geometry:
+        return None
+    walkable: set[str] = set()
+    obstacles: set[str] = set()
+    for item in geometry:
+        if not isinstance(item, dict):
+            continue
+        raw_name = item.get("name")
+        raw_role = item.get("role")
+        if not isinstance(raw_name, str) or not isinstance(raw_role, str):
+            continue
+        name = raw_name.strip().lower()
+        role = raw_role.strip().lower()
+        if not name or not role:
+            continue
+        names = [name]
+        if item.get("type") == "steps":
+            steps = item.get("steps")
+            if type(steps) is int and steps > 0:
+                require(
+                    steps <= _MAX_STEPPED_RAMP_STEPS,
+                    f"World geometry {raw_name!r} exceeds maximum stepped-ramp step count",
+                )
+                names.extend(f"{name}-step-{idx}" for idx in range(1, steps + 1))
+        if role in WALKABLE_ROLES:
+            walkable.update(names)
+        else:
+            obstacles.update(names)
+    if not walkable and not obstacles:
+        return None
+    # Fail safe if a geometry name is declared with both walkable and non-walkable roles.
+    walkable.difference_update(obstacles)
+    return WorldSurfaces(
+        walkable=frozenset(walkable),
+        obstacles=frozenset(obstacles),
+        source=source,
+        sha256=sha256,
+    )
+
+
+def _normalize_digest(value: Any, label: str) -> str | None:
+    if value is None:
+        return None
+    require(isinstance(value, str), f"Invalid {label} SHA-256")
+    normalized = value.removeprefix("sha256:").strip().lower()
+    require(sha(normalized), f"Invalid {label} SHA-256")
+    return normalized
+
+
+def load_world_surfaces(
+    evidence: Path,
+    manifest: dict[str, Any],
+    *,
+    context: ManifestContext | None = None,
+) -> WorldSurfaces | None:
+    """Load declared world surface metadata from the run directory beside evidence."""
+    run_root = evidence.resolve().parent
+    rel_path = "world/world.json"
+    expected_digests: list[tuple[str, str]] = []
+
+    manifest_world = manifest.get("world")
+    if isinstance(manifest_world, dict):
+        digest_hex = _normalize_digest(manifest_world.get("sha256"), "manifest world")
+        if digest_hex is not None:
+            expected_digests.append(("evidence manifest", digest_hex))
+
+    run_json_path = run_root / "run.json"
+    if run_json_path.is_file():
+        run_bytes = read(run_json_path, MAX_DOCUMENT_BYTES)
+        run_sha = digest(run_bytes)
+        run_doc = json.loads(run_bytes, object_pairs_hook=pairs, parse_constant=invalid_constant)
+        require(isinstance(run_doc, dict), "Expected JSON object: run.json")
+        if context is not None:
+            context.record_verified(run_json_path, run_sha)
+        run_world = run_doc.get("world")
+        if isinstance(run_world, dict):
+            digest_hex = _normalize_digest(run_world.get("sha256"), "run.json world")
+            if digest_hex is not None:
+                expected_digests.append(("run.json", digest_hex))
+        artifacts = run_doc.get("artifacts")
+        if isinstance(artifacts, list):
+            world_entries = [
+                entry
+                for entry in artifacts
+                if isinstance(entry, dict) and entry.get("role") == "x-world"
+            ]
+            require(len(world_entries) <= 1, "Multiple x-world artifacts declared in run.json")
+            if world_entries:
+                declared_path = world_entries[0].get("path")
+                require(
+                    isinstance(declared_path, str) and bool(declared_path.strip()),
+                    "Invalid x-world artifact path in run.json",
+                )
+                rel_path = declared_path
+                digest_hex = _normalize_digest(world_entries[0].get("sha256"), "x-world artifact")
+                if digest_hex is not None:
+                    expected_digests.append(("run.json x-world artifact", digest_hex))
+
+    world_path = child(run_root, rel_path)
+    if not world_path.exists():
+        return None
+    world_bytes = read(world_path, MAX_DOCUMENT_BYTES)
+    actual_sha = digest(world_bytes)
+    for label, expected in expected_digests:
+        require(
+            actual_sha == expected,
+            f"World document SHA-256 mismatch against {label}",
+        )
+    world_doc = json.loads(world_bytes, object_pairs_hook=pairs, parse_constant=invalid_constant)
+    require(isinstance(world_doc, dict), f"Expected JSON object: {world_path.name}")
+    if context is not None:
+        context.record_verified(world_path, actual_sha)
+    return world_surfaces_from_document(world_doc, source=rel_path, sha256=actual_sha)
 
 
 def _gazebo_base(name: str) -> str | None:
@@ -99,23 +294,66 @@ def is_foot(name: str, robot: str | None) -> bool:
     return any(token in low for token in _FOOT_TOKENS)
 
 
-def _is_world(name: str) -> bool:
+def _looks_like_robot_body(name: str) -> bool:
+    if _gazebo_base(name) is not None:
+        return True
+    tokens = [tok for tok in _TOKEN_SPLIT.split(name.strip().lower()) if tok]
+    return any(tok in _ROBOT_BODY_TOKENS for tok in tokens)
+
+
+def _classify_surface(name: str, world_surfaces: WorldSurfaces | None) -> str | None:
     low = name.strip().lower()
-    return bool(low) and low.startswith(WORLD_PREFIXES)
-
-
-def _robot_world_pair(a: str, b: str) -> tuple[str, str] | None:
-    """(robot geom, world geom) for a robot-world contact, as the adapters pair them."""
-    a_world, b_world = _is_world(a), _is_world(b)
-    if a_world and not b_world:
-        return b, a
-    if b_world and not a_world:
-        return a, b
+    if not low:
+        return None
+    if world_surfaces is not None:
+        if low in world_surfaces.walkable:
+            return "declared-walkable"
+        if low in world_surfaces.obstacles:
+            return "declared-obstacle"
+        return None
+    if low.startswith(WALKING_SURFACE_PREFIXES):
+        return "prefix-walkable"
+    if low.startswith(WORLD_PREFIXES):
+        return "prefix-obstacle"
     return None
 
 
-def _is_walking_surface(surface: str) -> bool:
-    return surface.strip().lower().startswith(WALKING_SURFACE_PREFIXES)
+def _classify_contact(
+    a: str,
+    b: str,
+    robot: str | None,
+    world_surfaces: WorldSurfaces | None,
+) -> tuple[str, str, str] | None:
+    """Return (robot geom, world surface, classification) or None when not a robot-world contact."""
+    a_kind = _classify_surface(a, world_surfaces)
+    b_kind = _classify_surface(b, world_surfaces)
+    if a_kind is not None and b_kind is None:
+        return b, a, a_kind
+    if b_kind is not None and a_kind is None:
+        return a, b, b_kind
+    if a_kind is not None and b_kind is not None:
+        return None
+    # Neither side matches declared world metadata or fallback prefixes. Simulators
+    # emit only robot-world pairs, so treat unclassified surfaces as obstacles by default.
+    if not a and not b:
+        return None
+    if not a:
+        return "", b, "unknown"
+    if not b:
+        return "", a, "unknown"
+    a_foot = is_foot(a, robot)
+    b_foot = is_foot(b, robot)
+    if a_foot and b_foot:
+        return None
+    if a_foot:
+        return a, b, "unknown"
+    if b_foot:
+        return b, a, "unknown"
+    a_robot = _looks_like_robot_body(a)
+    b_robot = _looks_like_robot_body(b)
+    if b_robot and not a_robot:
+        return b, a, "unknown"
+    return a, b, "unknown"
 
 
 def _exceeds_tilt(tilt: float | None) -> bool:
@@ -152,7 +390,11 @@ def _seconds(time_ns: int | None) -> float | None:
 
 
 def grade_trial(
-    report: dict[str, Any], samples: list[dict[str, Any]], robot: str | None
+    report: dict[str, Any],
+    samples: list[dict[str, Any]],
+    robot: str | None,
+    *,
+    world_surfaces: WorldSurfaces | None = None,
 ) -> dict[str, Any]:
     """Grade one trial from its health report and the recorded observation samples."""
     index = (report.get("trial") or {}).get("index", 1)
@@ -189,31 +431,41 @@ def grade_trial(
             a, b = contact.get("geom_a"), contact.get("geom_b")
             if not isinstance(a, str) or not isinstance(b, str):
                 continue
-            pair = _robot_world_pair(a.strip(), b.strip())
-            if pair is None:
+            classified = _classify_contact(a.strip(), b.strip(), robot, world_surfaces)
+            if classified is None:
                 continue
-            body, surface = pair
+            body, surface, kind = classified
             if is_foot(body, robot):
                 continue
-            if _is_walking_surface(surface):
+            if kind in ("declared-walkable", "prefix-walkable"):
                 if body:
                     walking_contacts.setdefault(
-                        body, {"body": body, "surface": surface, "time_s": _seconds(time_ns)}
+                        body,
+                        {
+                            "body": body,
+                            "surface": surface,
+                            "time_s": _seconds(time_ns),
+                            "classification": kind,
+                        },
                     )
                 continue
             if body == "":
                 unnamed_obstacle.append(surface)
                 continue
             if first_obstacle is None:
+                surface_label = (
+                    "unclassified world surface" if kind == "unknown" else "world surface"
+                )
                 first_obstacle = {
                     "item": "contacts",
                     "body": body,
                     "surface": surface,
                     "time_s": _seconds(time_ns),
-                    "reason": f"non-foot body {body} touching world surface {surface}",
+                    "classification": kind,
+                    "reason": f"non-foot body {body} touching {surface_label} {surface}",
                 }
         # MuJoCo records unnamed robot geoms as "": visual meshes included. As in the
-        # robot adapters, an unnamed contact with a non-walking surface counts as a
+        # robot adapters, an unnamed contact with a non-walkable surface counts as a
         # non-foot contact only while the body is tipped past the upright tilt limit.
         if unnamed_obstacle and first_obstacle is None and _exceeds_tilt(tilt):
             first_obstacle = {
@@ -378,6 +630,14 @@ def grade_trial(
     else:
         verdict = "PASS"
     failures.sort(key=lambda f: (f["time_s"] is None, f["time_s"] or 0))
+    surface_classification: dict[str, Any] = {
+        "source": "world-metadata" if world_surfaces is not None else "prefix-fallback",
+    }
+    if world_surfaces is not None:
+        if world_surfaces.source:
+            surface_classification["world_path"] = world_surfaces.source
+        if world_surfaces.sha256:
+            surface_classification["world_sha256"] = world_surfaces.sha256
     return {
         "trial": index,
         "verdict": verdict,
@@ -387,6 +647,7 @@ def grade_trial(
         "checks": checks,
         "not_graded_reasons": missing if verdict != "FAIL" else [],
         "sample_count": len(samples),
+        "surface_classification": surface_classification,
     }
 
 

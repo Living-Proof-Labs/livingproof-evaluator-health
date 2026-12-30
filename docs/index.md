@@ -15,14 +15,18 @@ declared trial. Health does not produce a score.
 
 Health FAIL means the robot fell (base height below the recorded fall base
 height), the body tilt exceeded 45 degrees, or a named non-foot body touched a
-world surface other than a walking surface (`floor*` or `ground*`), such as the
-watertight-doorway coaming. A named non-foot contact with a walking surface,
-normal foot contacts, host vitals, and hardware telemetry absent in simulation
-do not fail Health. If no failure is observed but base height or orientation is
-missing, partial or stale, or no fall base height is declared, Health is
-INCONCLUSIVE rather than PASS. The descriptor keeps `grading: none` so Scenario
-remains the only `grading: robot` evaluator; the verdict is carried in
-`scenario.verdict`.
+non-walkable or unknown world surface (such as a wall, watertight-doorway
+coaming, threshold, obstacle, or unclassified surface like a door panel).
+World surfaces are classified from declared `world.json` geometry metadata
+(`floor`, `step`, and `ramp` roles are walkable; all other roles and unknown
+surfaces are obstacles), falling back to name prefixes only when no world
+metadata is present. A named non-foot contact with a walkable surface (floor,
+stair tread, landing, or ramp), normal foot contacts, host vitals, and hardware
+telemetry absent in simulation do not fail Health. If no failure is observed but
+base height or orientation is missing, partial or stale, or no fall base height
+is declared, Health is INCONCLUSIVE rather than PASS. The descriptor keeps
+`grading: none` so Scenario remains the only `grading: robot` evaluator; the
+verdict is carried in `scenario.verdict`.
 
 Start with the [development and installation guide](guide.md),
 [verification evidence](verification.md), and generated
@@ -39,12 +43,15 @@ Each release publishes the manual together with the Health reports.
 
 [Open the Health reports](https://docs.livingprooflabs.com/livingproof-evaluator-health/reports/).
 Each release rebuilds them with the released Health evaluator and the current
-Reporter. They show two recorded Booster T1 simulator runs from release
-qualification: a 90 cm doorway run that Health grades PASS, and a
-watertight-doorway fall that Health grades FAIL. Open a run and select the
-Health panel to see the graded verdict, the robot health trial summary, host and
-runtime vitals, and the recorded health timeline chart. These are simulator
-recordings, not customer recordings or an assessment of a physical robot.
+Reporter. They show three recorded simulator runs from release qualification:
+a Booster T1 90 cm doorway run that Health grades PASS, a Booster T1
+watertight-doorway fall that Health grades FAIL, and a Unitree G1 Gazebo
+`descend-stairs-straight` run where shin contacts on `landing-top` stay
+attention items while hand contact on `wall-right` grades FAIL. Open a run and
+select the Health panel to see the graded verdict, the robot health trial
+summary, host and runtime vitals, and the recorded health timeline chart. These
+are simulator recordings, not customer recordings or an assessment of a physical
+robot.
 
 The [publication record](https://docs.livingprooflabs.com/livingproof-evaluator-health/reports/publication.json)
 names the release, the Health and Reporter versions, and each run with its Health

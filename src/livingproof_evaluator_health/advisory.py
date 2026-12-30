@@ -413,11 +413,12 @@ def result_document(
 
 
 def _grade(context, reports, dynamic, disabled):
-    """Graded Health verdicts (#419) from the recorded observation samples."""
+    """Graded Health verdicts (#419, #425) from the recorded observation samples."""
     from .dynamic import _replay_samples, run_context
-    from .grading import POLICY, grade_trial, overall
+    from .grading import POLICY, grade_trial, load_world_surfaces, overall
 
     manifest, _ = context.manifest
+    world_surfaces = load_world_surfaces(context.evidence, manifest, context=context)
     trial_doc = None
     if is_single_trial_manifest(manifest):
         try:
@@ -447,7 +448,7 @@ def _grade(context, reports, dynamic, disabled):
                 robot = run_context(context.evidence, manifest, trial.get("name")).get("robot")
             except Exception:  # noqa: BLE001
                 robot = None
-        graded.append(grade_trial(report, wire, robot))
+        graded.append(grade_trial(report, wire, robot, world_surfaces=world_surfaces))
     return {
         "format": "livingproof-evaluator-health-grading/1",
         "policy": POLICY,

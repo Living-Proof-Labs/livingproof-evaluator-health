@@ -1,8 +1,11 @@
 # SPDX-License-Identifier: Apache-2.0
 """Build the published Health demonstration reports with the current Reporter.
 
-Two recorded release-qualification runs are committed under `reports/sources`:
-a passing Booster T1 90 cm doorway run and the Booster T1 watertight-doorway fall.
+Three recorded release-qualification runs are committed under `reports/sources`:
+a passing Booster T1 90 cm doorway run, the Booster T1 watertight-doorway fall,
+and the Unitree G1 Gazebo descend-stairs-straight run (whose upright shin
+contacts on `landing-top` stay attention items while hand contact on `wall-right`
+grades FAIL).
 Each run is copied unchanged except that the large raw `health-snapshots.json`
 output is left out (its manifest entry is removed too). The build removes the
 advisory Health result recorded by the older Health version, replays the
@@ -34,6 +37,7 @@ PREFIX = f"evaluators/{HEALTH_ID}/"
 EXPECTED = {
     "01a2c3be-68b1-7d96-98d0-163c231bff16": "PASS",
     "01a2c2e9-366c-7664-83bc-333c379b46a3": "FAIL",
+    "01a2c3c1-d48a-704b-a088-44f084af972e": "FAIL",
 }
 
 OUTPUT_DESCRIPTIONS = {
