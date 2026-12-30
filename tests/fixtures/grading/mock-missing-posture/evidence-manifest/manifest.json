@@ -1,0 +1,13 @@
+{
+  "format": "livingproof-hallway-evidence/2.0.0",
+  "id": "mock-mock",
+  "host_health": {
+    "path": "observation/host-health.json"
+  },
+  "trial": {
+    "name": "mock-mock",
+    "path": "trials/mock-mock/trial.json",
+    "sha256": "39ac47dcaf8cb244ba7707396ba9f26047eab6cb74150ae6e9ba0e59a4d39d1a",
+    "outcome": "PASS"
+  }
+}

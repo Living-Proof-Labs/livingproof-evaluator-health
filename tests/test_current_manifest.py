@@ -154,6 +154,7 @@ def _run_evaluator(manifest_path: Path, out_dir: Path) -> subprocess.CompletedPr
             str(manifest_path),
             "--out",
             str(out_dir),
+            "--advisory",
         ],
         capture_output=True,
         text=True,

@@ -412,6 +412,63 @@ def result_document(
     }
 
 
+def _grade(context, reports, dynamic, disabled):
+    """Graded Health verdicts (#419) from the recorded observation samples."""
+    from .dynamic import _replay_samples, run_context
+    from .grading import POLICY, grade_trial, overall
+
+    manifest, _ = context.manifest
+    trial_doc = None
+    if is_single_trial_manifest(manifest):
+        try:
+            trial_entry = manifest.get("trial") or {}
+            trial_doc = json.loads(child(context.evidence, trial_entry.get("path")).read_bytes())
+        except (OSError, ValueError, TypeError):
+            trial_doc = None
+    try:
+        samples, _origin, _cites, _reason = _replay_samples(
+            context.evidence, context.media, trial_doc, disabled
+        )
+    except Exception:  # noqa: BLE001 - unreadable samples are missing posture, not health
+        samples = []
+    wire = []
+    for sample in samples:
+        if isinstance(sample, dict):
+            wire.append(sample)
+    graded = []
+    dyn_trials = (dynamic or {}).get("trials") or []
+    for offset, report in enumerate(reports):
+        robot = None
+        if offset < len(dyn_trials):
+            robot = ((dyn_trials[offset].get("adapters") or {}).get("robot") or {}).get("robot")
+        if robot is None:
+            trial = report.get("trial") if isinstance(report.get("trial"), dict) else {}
+            try:
+                robot = run_context(context.evidence, manifest, trial.get("name")).get("robot")
+            except Exception:  # noqa: BLE001
+                robot = None
+        graded.append(grade_trial(report, wire, robot))
+    return {
+        "format": "livingproof-evaluator-health-grading/1",
+        "policy": POLICY,
+        "verdict": overall(graded),
+        "trials": graded,
+    }
+
+
+def _mark_mode(grading, advisory_mode):
+    grading["mode"] = "advisory" if advisory_mode else "graded"
+    grading["participation"] = "advisory" if advisory_mode else "grading"
+
+
+def _finish_result(result, grading, advisory_mode):
+    from .grading import apply_grading
+
+    if advisory_mode:
+        return
+    apply_grading(result, grading)
+
+
 def dump(document):
     text = json.dumps(document, sort_keys=True, separators=(",", ":"), allow_nan=False)
     return text.encode("utf-8") + b"\n"
@@ -470,7 +527,7 @@ def _current_inputs(context, reports, obs_path, stream_paths):
     return inputs
 
 
-def write_advisory(manifest_path, media, output, disabled=False):
+def write_advisory(manifest_path, media, output, disabled=False, advisory_mode=False):
     started = datetime.now(UTC)
     require(
         manifest_path.name == "manifest.json",
@@ -478,6 +535,9 @@ def write_advisory(manifest_path, media, output, disabled=False):
     )
     context = ManifestContext(manifest_path.parent, media)
     manifest, _ = context.manifest
+    from . import dynamic as dynamic_module
+
+    dynamic_module.ADVISORY_MODE = advisory_mode
 
     if is_single_trial_manifest(manifest):
         timeline_files = []
@@ -485,8 +545,14 @@ def write_advisory(manifest_path, media, output, disabled=False):
             context, disabled, timeline_files=timeline_files
         )
         dynamic, snapshot_files = _dynamic(context, reports, disabled)
-        health_bytes = dump(health_document(reports, dynamic))
-        markdown_bytes = render_health_markdown(reports).encode("utf-8")
+        grading = _grade(context, reports, dynamic, disabled)
+        _mark_mode(grading, advisory_mode)
+        health = health_document(reports, dynamic)
+        health["grading"] = grading
+        health_bytes = dump(health)
+        markdown_bytes = render_health_markdown(reports, advisory_mode=advisory_mode).encode(
+            "utf-8"
+        )
         presentation = build_descriptor_and_advisory(reports)
         completed = datetime.now(UTC)
         result = result_document(
@@ -501,6 +567,7 @@ def write_advisory(manifest_path, media, output, disabled=False):
             findings=presentation["findings"],
             success_copy=presentation["success_copy"],
         )
+        _finish_result(result, grading, advisory_mode)
         context.verify_unchanged()
         result_bytes = dump(result)
         out_dir, result_path, details_path, markdown_path = _resolve_output_paths(output)
@@ -528,7 +595,11 @@ def write_advisory(manifest_path, media, output, disabled=False):
 
     reports = collect(context, disabled)
     dynamic, snapshot_files = _dynamic(context, reports, disabled)
-    health_bytes = dump(health_document(reports, dynamic))
+    grading = _grade(context, reports, dynamic, disabled)
+    _mark_mode(grading, advisory_mode)
+    health = health_document(reports, dynamic)
+    health["grading"] = grading
+    health_bytes = dump(health)
     from .criterion import text_for
 
     presented = []
@@ -548,6 +619,7 @@ def write_advisory(manifest_path, media, output, disabled=False):
         started,
         completed,
     )
+    _finish_result(result, grading, advisory_mode)
     context.verify_unchanged()
     result_bytes = dump(result)
     out_dir, result_path, details_path, _markdown_path = _resolve_output_paths(output)

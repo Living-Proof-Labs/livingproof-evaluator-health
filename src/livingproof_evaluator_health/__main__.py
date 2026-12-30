@@ -19,7 +19,7 @@ def main(argv: list[str] | None = None) -> int:
         description=(
             "Deterministic recorded-trial Health observations. "
             "Simulator observations are not physical robot health proof. "
-            "Pass an evidence manifest and --out to write an advisory result for every trial. "
+            "Pass an evidence manifest and --out to write a graded Health result for every trial (--advisory opts in to the advisory result with no verdict). "
             "Without media, that command exits 2 and writes nothing. "
             "Pass --evidence, --trial and --output to write one trial."
         ),
@@ -52,7 +52,15 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument(
         "--out",
         type=Path,
-        help="New advisory result path. Writes health.json beside it and never overwrites",
+        help="New result directory. Writes result.json and health.json there and never overwrites",
+    )
+    parser.add_argument(
+        "--advisory",
+        action="store_true",
+        help=(
+            "Opt in to advisory mode: write the advisory result with no Health verdict. "
+            "By default Health grades the recorded posture (PASS, FAIL or INCONCLUSIVE)"
+        ),
     )
     args = parser.parse_args(argv)
     advisory = args.evidence_manifest is not None or args.out is not None
@@ -75,7 +83,9 @@ def main(argv: list[str] | None = None) -> int:
     # write_advisory with the exact same one-line message.
     try:
         if advisory:
-            write_advisory(args.evidence_manifest, args.media, args.out, args.media_disabled)
+            write_advisory(
+                args.evidence_manifest, args.media, args.out, args.media_disabled, args.advisory
+            )
         else:
             result = evaluate(args.evidence, args.media, args.trial, args.media_disabled)
             content = (

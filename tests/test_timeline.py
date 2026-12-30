@@ -130,7 +130,10 @@ def test_verifier_collects_svg_and_markdown(tmp_path):
     (run_json,) = (results / "runs").glob("*/run.json")
     run = json.loads(run_json.read_text())
     assert run["evaluators"][0]["grading"] == "none"
-    assert run["evaluators"][0]["participation"] == "advisory"
+    # Graded by default (#419): the mock trial records no posture, so Health is
+    # INCONCLUSIVE rather than advisory.
+    assert "participation" not in run["evaluators"][0]
+    assert run["evaluators"][0]["verdict"] == "INCONCLUSIVE"
     (chart,) = [a for a in run["artifacts"] if a["path"].endswith(".svg")]
     assert chart["role"] == "evaluator-output"
     assert chart["producer"] == "livingproof-health"

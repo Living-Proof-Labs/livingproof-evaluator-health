@@ -1,0 +1,266 @@
+{
+  "format": "livingproof-run-result/2.0.0",
+  "id": "01a2c3be-5e57-7c2c-8fca-4a5b68568c6f",
+  "trial": {
+    "name": "mock-mock"
+  },
+  "verdict": "PASS",
+  "started_at": "2026-12-29T21:39:22Z",
+  "provenance": {
+    "verifier_version": "20.19.10",
+    "config_ref": "mock-mock.json",
+    "config_sha256": "ae0e612a9ae58d3cfa5e82bad1d97d7a012e50125f7b0fb4a7a4e1fe17acdaf7",
+    "commit": "6eb3d018b5409152e0c9081ddb57b193fea9db75",
+    "completed_at": "2026-12-29T21:39:22Z",
+    "ci_run_url": "https://github.com/Living-Proof-Labs/release-qualification/actions/runs/52619374249",
+    "image": {
+      "version": "17.9.26",
+      "ref": "ghcr.io/living-proof-labs/livingproof:17.9.26@sha256:b2e6626043710ed62b10685b5c8dc2e6a652affe876e0774afce2d367698655e",
+      "digest": "sha256:b2e6626043710ed62b10685b5c8dc2e6a652affe876e0774afce2d367698655e"
+    },
+    "robot": {
+      "name": "mock",
+      "entry_point": "livingproof_robot.contract:FakeRobot",
+      "distribution": "livingproof-robot",
+      "version": "4.1.11"
+    },
+    "simulator": {
+      "name": "mock",
+      "distribution": "livingproof-sim",
+      "version": "5.1.34",
+      "entry_point": "livingproof_sim.contract:FakeSimulator"
+    },
+    "packages": [
+      {
+        "distribution": "livingproof",
+        "version": "17.9.26",
+        "source": "image"
+      },
+      {
+        "distribution": "livingproof-booster-t1",
+        "version": "4.6.9",
+        "source": "image"
+      },
+      {
+        "distribution": "livingproof-common",
+        "version": "1.2.41",
+        "source": "image"
+      },
+      {
+        "distribution": "livingproof-evaluator",
+        "version": "4.5.11",
+        "source": "image"
+      },
+      {
+        "distribution": "livingproof-evaluator-health",
+        "version": "2.3.21",
+        "source": "image"
+      },
+      {
+        "distribution": "livingproof-evaluator-mcp",
+        "version": "2.14.20",
+        "source": "image"
+      },
+      {
+        "distribution": "livingproof-evaluator-run",
+        "version": "3.2.6",
+        "source": "image"
+      },
+      {
+        "distribution": "livingproof-evaluator-scenario",
+        "version": "2.7.15",
+        "source": "image"
+      },
+      {
+        "distribution": "livingproof-health",
+        "version": "1.8.6",
+        "source": "image"
+      },
+      {
+        "distribution": "livingproof-reporter",
+        "version": "5.16.11",
+        "source": "image"
+      },
+      {
+        "distribution": "livingproof-results",
+        "version": "4.10.15",
+        "source": "image"
+      },
+      {
+        "distribution": "livingproof-results-github-actions",
+        "version": "4.8.16",
+        "source": "image"
+      },
+      {
+        "distribution": "livingproof-robot",
+        "version": "4.1.11",
+        "source": "image"
+      },
+      {
+        "distribution": "livingproof-scenario-parameters",
+        "version": "5.6.12",
+        "source": "image"
+      },
+      {
+        "distribution": "livingproof-sim",
+        "version": "5.1.34",
+        "source": "image"
+      },
+      {
+        "distribution": "livingproof-sim-mujoco",
+        "version": "9.5.9",
+        "source": "image"
+      },
+      {
+        "distribution": "livingproof-unitree-g1",
+        "version": "5.6.12",
+        "source": "image"
+      },
+      {
+        "distribution": "livingproof-unitree-go1",
+        "version": "4.6.13",
+        "source": "image"
+      },
+      {
+        "distribution": "livingproof-verifier",
+        "version": "20.19.10",
+        "source": "image"
+      },
+      {
+        "distribution": "livingproof-worlds",
+        "version": "2.5.11",
+        "source": "image"
+      }
+    ]
+  },
+  "evaluators": [
+    {
+      "id": "mock-evaluator-pass",
+      "title": "Mock pass",
+      "version": "0.0.0",
+      "grading": "none",
+      "verdict": "PASS",
+      "result_format": "livingproof-evaluator-result/2.0.0"
+    },
+    {
+      "id": "ai-agent",
+      "version": "2.14.9",
+      "title": "AI Agent",
+      "grading": "none",
+      "result_format": "livingproof-evaluator-result/2.0.0",
+      "participation": "instructional"
+    }
+  ],
+  "artifacts": [
+    {
+      "path": "evidence-manifest/manifest.json",
+      "sha256": "187c2f743d27355ee8e0de33cbcaf00ce0e4f4328379a30faa4db101798d7860",
+      "media_type": "application/json",
+      "size_bytes": 331,
+      "title": "Evidence manifest",
+      "description": "The manifest the evaluators were given, as JSON: the trial, and the scenario and world it resolved. Deprecated: run.json carries the same facts.",
+      "role": "evidence-manifest",
+      "producer": "verifier"
+    },
+    {
+      "path": "evidence-manifest/trials/mock-mock/trial.json",
+      "sha256": "39ac47dcaf8cb244ba7707396ba9f26047eab6cb74150ae6e9ba0e59a4d39d1a",
+      "media_type": "application/json",
+      "size_bytes": 229,
+      "title": "Simulator trial record",
+      "description": "The simulator's observations for the trial, as JSON, which the evidence manifest points to.",
+      "role": "file",
+      "producer": "verifier"
+    },
+    {
+      "path": "observation/observations.mcap",
+      "sha256": "666a710141e958bb002432e044cb0c2d827e4f7c420b7ae7510b75ee55b715e6",
+      "media_type": "application/x-mcap",
+      "size_bytes": 922,
+      "title": "Robot observations",
+      "description": "Robot observations recorded during the trial, as an MCAP file readable with the mcap Python package.",
+      "role": "observation",
+      "producer": "verifier"
+    },
+    {
+      "path": "observation/sim-observations.mcap",
+      "sha256": "11fc2d8ab734ae3d35ba8cf725b276d56583714e6facfaf6c72fba288e034e04",
+      "media_type": "application/x-mcap",
+      "size_bytes": 1068,
+      "title": "Simulator observations",
+      "description": "Simulator observations recorded during the trial, one message each, as an MCAP file readable with the mcap Python package.",
+      "role": "observation",
+      "producer": "verifier"
+    },
+    {
+      "path": "observation/host-health.json",
+      "sha256": "1b91b29d755e0a234b6f8d04c74f3b11637a04727f42a9d1e217abe19f380e7f",
+      "media_type": "application/json",
+      "size_bytes": 552,
+      "title": "Host health",
+      "description": "Host/runtime vitals (CPU, memory and disk) sampled at the start, every 0.5 s during the trial, and at the end, as livingproof-host-health/1 JSON. Advisory only: it never changes a verdict.",
+      "role": "file",
+      "producer": "verifier"
+    },
+    {
+      "path": "boundary-check.json",
+      "sha256": "bac9900ac0046a11b3496b7c7ce1752b064f362f1431739ae4b73f79dd762676",
+      "media_type": "application/json",
+      "size_bytes": 57,
+      "title": "Boundary check",
+      "description": "How the world boundary check applied to the trial, as JSON: its status and the reason.",
+      "role": "x-boundary-check",
+      "producer": "verifier"
+    },
+    {
+      "path": "evaluators/mock-evaluator-pass/result.json",
+      "sha256": "30f95d738bdc3f351b3c0bc251608f7f7075da9a65d53b3427ad1f53bf1b3757",
+      "media_type": "application/json",
+      "size_bytes": 1330,
+      "title": "Evaluator result",
+      "description": "The result of evaluator 'mock-evaluator-pass', as JSON: its verdict and the checks behind it.",
+      "role": "evaluator-result",
+      "producer": "mock-evaluator-pass"
+    },
+    {
+      "path": "evaluators/ai-agent/result.json",
+      "role": "evaluator-result",
+      "title": "AI Agent result",
+      "description": "Evaluate this saved run with an AI assistant.",
+      "producer": "ai-agent",
+      "size_bytes": 1342,
+      "sha256": "09ad614af029aefd5ad8ee7b996a94f0984489f6613ec1bed940c9f9f8816cf8",
+      "media_type": "application/json"
+    },
+    {
+      "path": "evaluators/ai-agent/output/review-instructions-v3.md",
+      "role": "review-instructions",
+      "title": "Review instructions",
+      "description": "How to review this run and approve an exact submission.",
+      "producer": "ai-agent",
+      "size_bytes": 13706,
+      "sha256": "5181ccb1257a3740e2532279805ada96eed8fcf9c3612d0df2073bf47a46e7b6",
+      "media_type": "text/markdown"
+    },
+    {
+      "path": "evaluators/ai-agent/output/offer.json",
+      "role": "evaluator-output",
+      "title": "AI review options",
+      "description": "The public run link used to open an AI review.",
+      "producer": "ai-agent",
+      "size_bytes": 124,
+      "sha256": "07efc5596dcc9d4e4874fab42a9c537799a4917cae8caad8f562f4dc1afc978e",
+      "media_type": "application/json"
+    },
+    {
+      "path": "evaluators/ai-agent/output/source-run.json",
+      "role": "evaluator-output",
+      "title": "Original run manifest",
+      "description": "The saved run metadata before reviews.",
+      "producer": "ai-agent",
+      "size_bytes": 7097,
+      "sha256": "b3987de46e7fff711fec90e1ac20b9b967de714108e8aaebd0ff1573398b13f5",
+      "media_type": "application/json"
+    }
+  ]
+}

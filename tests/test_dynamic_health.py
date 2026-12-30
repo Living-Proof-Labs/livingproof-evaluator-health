@@ -185,9 +185,9 @@ def test_dynamic_health_section_is_advisory_and_keeps_existing_fields(tmp_path):
         assert key in trial
     assert "dynamic_health" not in trial
     dynamic = health["dynamic_health"]
-    assert dynamic["advisory"] is True
+    assert dynamic["advisory"] is False
     assert dynamic["grading"] == "none"
-    assert dynamic["participation"] == "advisory"
+    assert dynamic["participation"] == "grading"
     assert dynamic["entry_point_group"] == "livingproof.health_adapters"
     assert "verdict" not in result and "grade" not in result
     assert "verdict" not in json.dumps(dynamic)

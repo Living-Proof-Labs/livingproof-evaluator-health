@@ -13,7 +13,8 @@ TIER = "observation"
 PACKAGE = "livingproof-evaluator-health"
 PURPOSE = (
     "Recorded simulator posture and base height, separate from robot telemetry. "
-    "Optional advisory observations; no effect on grade, Scenario or Run Integrity."
+    "Grades recorded robot posture: FAIL on a fall, excessive tilt, or non-foot body "
+    "contact with a non-walking world surface. --advisory opts out of grading."
 )
 ICON = (
     '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none">'
