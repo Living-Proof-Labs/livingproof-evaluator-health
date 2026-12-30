@@ -103,12 +103,24 @@ def sha(value):
     return isinstance(value, str) and re.fullmatch(r"[0-9a-f]{64}", value) is not None
 
 
+def resolve_safe(path, label=None):
+    try:
+        return path.resolve()
+    except RuntimeError as error:
+        if "symlink loop" in str(error).lower():
+            target = label if label is not None else path.name
+            raise ValueError(f"Symlink loop resolving {target}") from error
+        raise
+
+
 def child(root, relative):
     require(text(relative), "Missing relative evidence path")
     p = Path(relative)
     require(not p.is_absolute() and ".." not in p.parts, "Unsafe evidence path")
-    result = (root / p).resolve()
-    require(result.is_relative_to(root.resolve()), "Evidence path escapes its directory")
+    result = resolve_safe(root / p, p.name)
+    require(
+        result.is_relative_to(resolve_safe(root, root.name)), "Evidence path escapes its directory"
+    )
     return result
 
 
@@ -190,7 +202,7 @@ class ManifestContext:
         for path, expected, link_path in self._verified_files:
             if link_path is not None:
                 require(
-                    link_path.resolve() == path,
+                    resolve_safe(link_path, link_path.name) == path,
                     f"Input changed: {link_path.name}",
                 )
             require(
@@ -388,10 +400,11 @@ def _find_observation_mcap(evidence_dir, media_dir, filename):
         candidates.append(media_dir / "observation" / filename)
     for candidate in candidates:
         if candidate.is_file():
-            resolved = candidate.resolve()
-            run_root = evidence_dir.resolve().parent
+            resolved = resolve_safe(candidate, candidate.name)
+            run_root = resolve_safe(evidence_dir, evidence_dir.name).parent
             if resolved.is_relative_to(run_root) or (
-                media_dir is not None and resolved.is_relative_to(media_dir.resolve())
+                media_dir is not None
+                and resolved.is_relative_to(resolve_safe(media_dir, media_dir.name))
             ):
                 return resolved
     return None
@@ -423,8 +436,9 @@ def _read_observation_stream(path):
     }
 
 
-def evaluate_current_manifest(context, disabled=False, *, timeline_files=None):
+def evaluate_current_manifest(context, disabled=False, *, timeline_files=None, world_surfaces=None):
     """Evaluate a current single-trial evidence manifest using MCAP streams or trial.json."""
+    from .dynamic import run_context
     from .metrics import compute_trial_health
 
     manifest, manifest_sha = context.manifest
@@ -483,6 +497,11 @@ def evaluate_current_manifest(context, disabled=False, *, timeline_files=None):
             "message_counts": meta["message_counts"],
         }
 
+    try:
+        robot = run_context(context.evidence, manifest, trial_name).get("robot")
+    except Exception:  # noqa: BLE001 - fall back to unknown-robot contact matching
+        robot = None
+
     report = compute_trial_health(
         manifest=manifest,
         trial_index=trial_index,
@@ -494,6 +513,8 @@ def evaluate_current_manifest(context, disabled=False, *, timeline_files=None):
         sim_stream_meta=_public_meta(sim_meta),
         rob_stream_meta=_public_meta(rob_meta),
         timeline_files=timeline_files,
+        world_surfaces=world_surfaces,
+        robot=robot,
     )
     report["evidence_manifest_sha256"] = manifest_sha
     report["health_version"] = health_version

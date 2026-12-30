@@ -412,13 +412,17 @@ def result_document(
     }
 
 
-def _grade(context, reports, dynamic, disabled):
+_UNSET = object()
+
+
+def _grade(context, reports, dynamic, disabled, *, world_surfaces=_UNSET):
     """Graded Health verdicts (#419, #425) from the recorded observation samples."""
     from .dynamic import _replay_samples, run_context
     from .grading import POLICY, grade_trial, load_world_surfaces, overall
 
     manifest, _ = context.manifest
-    world_surfaces = load_world_surfaces(context.evidence, manifest, context=context)
+    if world_surfaces is _UNSET:
+        world_surfaces = load_world_surfaces(context.evidence, manifest, context=context)
     trial_doc = None
     if is_single_trial_manifest(manifest):
         try:
@@ -541,12 +545,24 @@ def write_advisory(manifest_path, media, output, disabled=False, advisory_mode=F
     dynamic_module.ADVISORY_MODE = advisory_mode
 
     if is_single_trial_manifest(manifest):
+        from .grading import load_world_surfaces
+
+        world_surfaces = load_world_surfaces(context.evidence, manifest, context=context)
         timeline_files = []
         reports, obs_path, stream_paths = evaluate_current_manifest(
-            context, disabled, timeline_files=timeline_files
+            context,
+            disabled,
+            timeline_files=timeline_files,
+            world_surfaces=world_surfaces,
         )
         dynamic, snapshot_files = _dynamic(context, reports, disabled)
-        grading = _grade(context, reports, dynamic, disabled)
+        grading = _grade(
+            context,
+            reports,
+            dynamic,
+            disabled,
+            world_surfaces=world_surfaces,
+        )
         _mark_mode(grading, advisory_mode)
         health = health_document(reports, dynamic)
         health["grading"] = grading

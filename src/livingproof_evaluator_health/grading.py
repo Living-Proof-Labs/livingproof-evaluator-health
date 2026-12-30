@@ -44,7 +44,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
-from .dynamic import ROBOT_ADAPTER_NAMES
+from .dynamic import ROBOT_ADAPTER_NAMES, _robot_from_text
 from .evaluate import (
     MAX_DOCUMENT_BYTES,
     ManifestContext,
@@ -54,6 +54,7 @@ from .evaluate import (
     pairs,
     read,
     require,
+    resolve_safe,
     sha,
 )
 from .metrics import _finite, _pick_sensor
@@ -69,6 +70,36 @@ WALKABLE_ROLES = frozenset({"floor", "step", "ramp"})
 _MAX_STEPPED_RAMP_STEPS = 10_000
 
 WALKING_SURFACE_PREFIXES = ("floor", "ground", "stair", "step", "landing", "ramp", "bump")
+_WALKING_PREFIX_FORMS = WALKING_SURFACE_PREFIXES + tuple(
+    f"{prefix}s" for prefix in WALKING_SURFACE_PREFIXES
+)
+_OBSTACLE_TOKENS = frozenset(
+    {
+        "barrier",
+        "beam",
+        "bollard",
+        "coaming",
+        "column",
+        "curb",
+        "debris",
+        "door",
+        "fence",
+        "frame",
+        "gate",
+        "guard",
+        "guardrail",
+        "handrail",
+        "jamb",
+        "obstacle",
+        "panel",
+        "pillar",
+        "post",
+        "rail",
+        "railing",
+        "threshold",
+        "wall",
+    }
+)
 WORLD_PREFIXES = (
     "floor",
     "ground",
@@ -165,6 +196,7 @@ def world_surfaces_from_document(
         return None
     walkable: set[str] = set()
     obstacles: set[str] = set()
+    total_steps = 0
     for item in geometry:
         if not isinstance(item, dict):
             continue
@@ -183,6 +215,11 @@ def world_surfaces_from_document(
                 require(
                     steps <= _MAX_STEPPED_RAMP_STEPS,
                     f"World geometry {raw_name!r} exceeds maximum stepped-ramp step count",
+                )
+                total_steps += steps
+                require(
+                    total_steps <= _MAX_STEPPED_RAMP_STEPS,
+                    "World geometry exceeds maximum stepped-ramp total step count",
                 )
                 names.extend(f"{name}-step-{idx}" for idx in range(1, steps + 1))
         if role in WALKABLE_ROLES:
@@ -229,7 +266,9 @@ def _normalize_robot(robot: str | None) -> str | None:
     if not key:
         return None
     adapter = ROBOT_ADAPTER_NAMES.get(key)
-    return _ADAPTER_TO_ROBOT.get(adapter, key)
+    if adapter is not None:
+        return _ADAPTER_TO_ROBOT.get(adapter, key)
+    return _robot_from_text(key) or key
 
 
 def load_world_surfaces(
@@ -239,7 +278,7 @@ def load_world_surfaces(
     context: ManifestContext | None = None,
 ) -> WorldSurfaces | None:
     """Load declared world surface metadata from the run directory beside evidence."""
-    run_root = evidence.resolve().parent
+    run_root = resolve_safe(evidence, evidence.name).parent
     rel_path = "world/world.json"
     expected_digests: list[tuple[str, str]] = []
     has_x_world = False
@@ -291,8 +330,9 @@ def load_world_surfaces(
     world_declared = has_x_world or bool(expected_digests)
     world_candidate = run_root / rel_path
     world_path = child(run_root, rel_path)
+    world_source = Path(rel_path).as_posix()
     if not _present(world_candidate):
-        require(not world_declared, f"Declared world document is missing: {rel_path}")
+        require(not world_declared, f"Declared world document is missing: {world_source}")
         return None
     world_bytes = read(world_path, MAX_DOCUMENT_BYTES)
     actual_sha = digest(world_bytes)
@@ -305,7 +345,7 @@ def load_world_surfaces(
     require(isinstance(world_doc, dict), f"Expected JSON object: {world_path.name}")
     if context is not None:
         context.record_verified(world_path, actual_sha, link_path=world_candidate)
-    return world_surfaces_from_document(world_doc, source=rel_path, sha256=actual_sha)
+    return world_surfaces_from_document(world_doc, source=world_source, sha256=actual_sha)
 
 
 def _gazebo_base(name: str) -> str | None:
@@ -326,6 +366,8 @@ def is_foot(name: str, robot: str | None) -> bool:
     if low in {f.lower() for f in _GO1_FEET}:
         return True
     tokens = [tok for tok in _TOKEN_SPLIT.split(low) if tok]
+    if any(tok in _OBSTACLE_TOKENS for tok in tokens):
+        return False
     return any(tok in _FOOT_TOKENS for tok in tokens)
 
 
@@ -357,7 +399,10 @@ def _classify_surface(name: str, world_surfaces: WorldSurfaces | None) -> str | 
         if low in world_surfaces.obstacles:
             return "declared-obstacle"
         return None
-    if _matches_prefix(low, WALKING_SURFACE_PREFIXES):
+    if _matches_prefix(low, _WALKING_PREFIX_FORMS):
+        tokens = [tok for tok in _TOKEN_SPLIT.split(low) if tok]
+        if any(tok in _OBSTACLE_TOKENS for tok in tokens):
+            return "prefix-obstacle"
         return "prefix-walkable"
     if _matches_prefix(low, WORLD_PREFIXES):
         return "prefix-obstacle"
