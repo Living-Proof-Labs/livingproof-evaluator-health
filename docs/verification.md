@@ -56,10 +56,12 @@ Release carries both files and their checksums. The PyPI workflow separately
 publishes the verified package. These jobs do not depend on Pages.
 
 **Live manual and reports.** After the immutable release is published, the
-Documentation workflow builds the released manual and the Health demonstration
-reports from the recorded runs in `reports/sources/`, then deploys the combined
-site to Pages from protected main. It also stores the release Pages bundle that
-pull request previews restore, so previews keep the released manual and reports.
+Documentation workflow builds the released manual and runs
+`Living-Proof-Labs/verify-action` with the released Health wheel inside the
+pinned `livingproof` runtime image (`reports/verify/`), assembles the static
+viewer with `Living-Proof-Labs/report-action`, and deploys the combined site to
+Pages from protected main. It also stores the release Pages bundle that pull
+request previews restore, so previews keep the released manual and reports.
 The post-deploy smoke checks the manual identity and that the published reports
 record the release and show a Health PASS and a Health FAIL.
 
@@ -71,7 +73,7 @@ live; use the Documentation workflow instead.
 The [live build identity](https://docs.livingprooflabs.com/livingproof-evaluator-health/build.json)
 identifies the deployed manual release. The reports
 [publication record](https://docs.livingprooflabs.com/livingproof-evaluator-health/reports/publication.json)
-identifies the release and the Health and Reporter versions that built the
+identifies the release, runtime image, and Health version that built the
 published reports.
 
 ## Merge queue checks

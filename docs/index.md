@@ -42,19 +42,19 @@ Each release publishes the manual together with the Health reports.
 ## Reports
 
 [Open the Health reports](https://docs.livingprooflabs.com/livingproof-evaluator-health/reports/).
-Each release rebuilds them with the released Health evaluator and the current
-Reporter. They show three recorded simulator runs from release qualification:
-a Booster T1 90 cm doorway run that Health grades PASS, a Booster T1
-watertight-doorway fall that Health grades FAIL, and a Unitree G1 Gazebo
-`descend-stairs-straight` run where shin contacts on `landing-top` stay
-attention items while hand contact on `wall-right` grades FAIL. Open a run and
-select the Health panel to see the graded verdict, the robot health trial
-summary, host and runtime vitals, and the recorded health timeline chart. These
-are simulator recordings, not customer recordings or an assessment of a physical
-robot.
+Each pull request preview and release runs `Living-Proof-Labs/verify-action`
+directly in this repository with the Health version under test and
+`livingproof-run-integrity` from the pinned `livingproof` runtime image, then
+assembles the interactive viewer with `Living-Proof-Labs/report-action`. They
+show two fresh MuJoCo Booster T1 runs with video replays: a 90 cm doorway run
+that Health grades PASS, and a watertight-doorway fall that Health grades FAIL.
+Open a run and select the Health panel to see the graded verdict, the robot
+health trial summary, host and runtime vitals, and the recorded health timeline
+chart. These are simulator recordings, not customer recordings or an assessment
+of a physical robot.
 
 The [publication record](https://docs.livingprooflabs.com/livingproof-evaluator-health/reports/publication.json)
-names the release, the Health and Reporter versions, and each run with its Health
-verdict. The earlier archived v1.5.0 G1 report stays available at its original
-address under [reports/unitree-g1](https://docs.livingprooflabs.com/livingproof-evaluator-health/reports/unitree-g1/stock-mujoco-hallway/runs/46222733869/index.html).
+names the release, the runtime image, the Health version, and each run with its
+Health verdict. The earlier archived v1.5.0 G1 report stays available at its
+original address under [reports/unitree-g1](https://docs.livingprooflabs.com/livingproof-evaluator-health/reports/unitree-g1/stock-mujoco-hallway/runs/46222733869/index.html).
 Pull request previews include the reports built from that pull request.

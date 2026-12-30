@@ -15,6 +15,8 @@ on:
     branches: [main]
 permissions:
   contents: read
+env:
+  RUNTIME_IMAGE: ghcr.io/living-proof-labs/livingproof:17.9.28@sha256:4fb98f4c243b6d451a7cdf7c58b0a07762a1666104e1d3df964ba6b0a449e83d
 concurrency:
   group: docs-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: false
@@ -28,6 +30,9 @@ jobs:
     name: Documentation verification
     needs: candidate
     if: ${{ !cancelled() && (github.event_name != 'pull_request' || github.event.action != 'closed') && (github.event_name != 'workflow_run' || (github.event.workflow_run.event == 'push' && github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.head_repository.full_name == github.repository && github.event.workflow_run.head_sha == github.sha)) }}
+    permissions:
+      contents: read
+      actions: read
     env:
       DOCS_KIND: ${{ github.event_name == 'pull_request' && 'candidate' || 'verification' }}
       MANUAL_VERSION: ${{ needs.candidate.outputs.semver-version }}
@@ -39,7 +44,7 @@ jobs:
       GITHUB_RUN_ID: ${{ github.run_id }}
     # PRs produce review artifacts only. Pages artifacts are limited to main.
     runs-on: ubuntu-24.04
-    timeout-minutes: 10
+    timeout-minutes: 25
     steps:
       - name: Require successful shared PR candidate
         if: github.event_name == 'pull_request'
@@ -70,13 +75,68 @@ jobs:
           -e CANDIDATE_COMMIT -e PR_NUMBER -e GITHUB_RUN_NUMBER -e GITHUB_RUN_ATTEMPT
           -e GITHUB_RUN_ID task -t Taskfile.runtime.yml docs:build
       - run: bash tools/tooling task -t Taskfile.runtime.yml docs:verify
-      - name: Install the current Reporter and the robot health adapters
-        run: >-
-          bash tools/tooling uv pip install --python .docker-venv/bin/python
-          'livingproof-reporter==5.16.11' 'livingproof-verifier==20.19.10' 'livingproof-booster-t1' 'livingproof-unitree-g1'
-          'livingproof-unitree-go1'
-      - name: Build the Health demonstration reports for review
-        run: bash tools/tooling uv run --locked --no-sync --no-python-downloads python tools/docs/demo_reports.py artifacts/site/reports
+      - name: Build candidate Health wheel for origin verification
+        env:
+          PRETEND_VERSION: ${{ env.CANDIDATE_PACKAGE_VERSION }}
+        run: |
+          set -euo pipefail
+          rm -rf artifacts/health-candidate
+          if [ -n "$PRETEND_VERSION" ]; then
+            bash tools/tooling -e "SETUPTOOLS_SCM_PRETEND_VERSION=$PRETEND_VERSION" uv build --wheel --out-dir artifacts/health-candidate
+          else
+            bash tools/tooling uv build --wheel --out-dir artifacts/health-candidate
+          fi
+          (cd artifacts/health-candidate && sha256sum *.whl > SHA256SUMS)
+          HEALTH_VERSION=$(python3 -c 'import email, pathlib, zipfile; w = next(pathlib.Path("artifacts/health-candidate").glob("*.whl")); z = zipfile.ZipFile(w); m = next(n for n in z.namelist() if n.endswith(".dist-info/METADATA")); print(email.message_from_bytes(z.read(m))["Version"])')
+          echo "HEALTH_VERSION=$HEALTH_VERSION" >> "$GITHUB_ENV"
+      - name: Prepare Health runtime image
+        id: runtime-image
+        uses: Living-Proof-Labs/livingproof/.github/actions/system-test@b06cb344ea2e86a2e486f62d654634358de512c8 # v17.9.27
+        with:
+          step: prepare-image
+          base-image: ${{ env.RUNTIME_IMAGE }}
+          wheel-dir: artifacts/health-candidate
+          post-install: pip check
+      - name: Put the prepared Living Proof CLI first on PATH
+        uses: Living-Proof-Labs/livingproof/.github/actions/system-test@b06cb344ea2e86a2e486f62d654634358de512c8 # v17.9.27
+        with:
+          step: setup-shim
+          image: ${{ steps.runtime-image.outputs.image }}
+      - name: Verify nominal doorway run (PASS)
+        id: verify-pass
+        uses: Living-Proof-Labs/verify-action@af286f841b5d735098820663df6559c17e262b66 # v2.0.25
+        with:
+          config: reports/verify/nominal-doorway-90cm.json
+          output: ${{ runner.temp }}/health-results
+          robot: t1
+          sim: mujoco
+          commit: ${{ github.event.pull_request.head.sha || github.sha }}
+      - name: Verify watertight doorway run (FAIL)
+        id: verify-fail
+        uses: Living-Proof-Labs/verify-action@af286f841b5d735098820663df6559c17e262b66 # v2.0.25
+        with:
+          config: reports/verify/fall-watertight-doorway.json
+          output: ${{ runner.temp }}/health-results
+          robot: t1
+          sim: mujoco
+          commit: ${{ github.event.pull_request.head.sha || github.sha }}
+      - name: Stage and upload origin Results
+        id: results
+        uses: Living-Proof-Labs/livingproof-results-github-actions@dbc24b6116dd6cd2691878e3076e75106e339524 # v4.8.16
+        with:
+          source: ${{ runner.temp }}/health-results
+          artifact-name: health-origin-results-${{ github.run_id }}-${{ github.run_attempt }}
+          retention-days: 14
+      - name: Assemble origin Health reports
+        uses: Living-Proof-Labs/report-action@10d18ce64b24ab76542a3ca64db9d0eaac82f75d # v1.10.19
+        with:
+          target: ${{ github.repository }}#${{ steps.results.outputs.artifact-id }}
+          output: artifacts/site/reports
+          artifact-name: health-origin-report-${{ github.run_id }}-${{ github.run_attempt }}
+      - name: Validate origin Health reports and attach archived G1 report
+        env:
+          RELEASE_COMMIT: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: python3 tools/docs/origin_reports.py artifacts/site/reports
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         id: preview
         with:
@@ -242,13 +302,14 @@ jobs:
           source-sha: ${{ needs.release.outputs.commit }}
           source-event: verify-attempt
   production:
-    needs: [release, assemble]
-    # Publishes the released manual with freshly built Health demonstration reports (#404).
+    needs: [release, package, assemble]
+    # Publishes the released manual with freshly built Health origin reports (#435).
     if: >-
-      !cancelled() && needs.release.result == 'success' && needs.assemble.result == 'success' &&
-      github.event_name == 'workflow_run' && github.ref == 'refs/heads/main' && github.ref_protected
+      !cancelled() && needs.release.result == 'success' && needs.package.result == 'success' &&
+      needs.assemble.result == 'success' && github.event_name == 'workflow_run' &&
+      github.ref == 'refs/heads/main' && github.ref_protected
     runs-on: ubuntu-24.04
-    timeout-minutes: 10
+    timeout-minutes: 25
     permissions:
       contents: read
       actions: read
@@ -322,13 +383,67 @@ jobs:
           bash tools/tooling -e DOCS_KIND -e MANUAL_VERSION -e RELEASE_VERSION -e RELEASE_TAG
           -e RELEASE_COMMIT task -t Taskfile.runtime.yml docs:build
       - run: bash tools/tooling task -t Taskfile.runtime.yml docs:verify
-      - name: Install the current Reporter and the robot health adapters
-        run: >-
-          bash tools/tooling uv pip install --python .docker-venv/bin/python
-          'livingproof-reporter==5.16.11' 'livingproof-verifier==20.19.10' 'livingproof-booster-t1' 'livingproof-unitree-g1'
-          'livingproof-unitree-go1'
-      - name: Build the Health demonstration reports with the released Health evaluator
-        run: bash tools/tooling -e RELEASE_TAG -e RELEASE_COMMIT uv run --locked --no-sync --no-python-downloads python tools/docs/demo_reports.py artifacts/site/reports
+      - name: Download the verified released Health distributions
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          artifact-ids: ${{ needs.package.outputs.artifact-id }}
+          path: ${{ runner.temp }}/health-release
+          merge-multiple: true
+      - name: Stage the released Health wheel and verify checksums
+        run: |
+          set -euo pipefail
+          (cd "${RUNNER_TEMP}/health-release" && sha256sum --check --strict SHA256SUMS)
+          mkdir -p "${RUNNER_TEMP}/health-wheel"
+          cp "${RUNNER_TEMP}"/health-release/*.whl "${RUNNER_TEMP}/health-wheel/"
+          (cd "${RUNNER_TEMP}/health-wheel" && sha256sum *.whl > SHA256SUMS)
+      - name: Prepare Health runtime image with the released wheel
+        id: runtime-image
+        uses: Living-Proof-Labs/livingproof/.github/actions/system-test@b06cb344ea2e86a2e486f62d654634358de512c8 # v17.9.27
+        with:
+          step: prepare-image
+          base-image: ${{ env.RUNTIME_IMAGE }}
+          wheel-dir: ${{ runner.temp }}/health-wheel
+          post-install: pip check
+      - name: Put the prepared Living Proof CLI first on PATH
+        uses: Living-Proof-Labs/livingproof/.github/actions/system-test@b06cb344ea2e86a2e486f62d654634358de512c8 # v17.9.27
+        with:
+          step: setup-shim
+          image: ${{ steps.runtime-image.outputs.image }}
+      - name: Verify nominal doorway run (PASS)
+        id: verify-pass
+        uses: Living-Proof-Labs/verify-action@af286f841b5d735098820663df6559c17e262b66 # v2.0.25
+        with:
+          config: reports/verify/nominal-doorway-90cm.json
+          output: ${{ runner.temp }}/health-results
+          robot: t1
+          sim: mujoco
+          commit: ${{ needs.release.outputs.commit }}
+      - name: Verify watertight doorway run (FAIL)
+        id: verify-fail
+        uses: Living-Proof-Labs/verify-action@af286f841b5d735098820663df6559c17e262b66 # v2.0.25
+        with:
+          config: reports/verify/fall-watertight-doorway.json
+          output: ${{ runner.temp }}/health-results
+          robot: t1
+          sim: mujoco
+          commit: ${{ needs.release.outputs.commit }}
+      - name: Stage and upload origin Results
+        id: results
+        uses: Living-Proof-Labs/livingproof-results-github-actions@dbc24b6116dd6cd2691878e3076e75106e339524 # v4.8.16
+        with:
+          source: ${{ runner.temp }}/health-results
+          artifact-name: health-origin-results-${{ github.run_id }}-${{ github.run_attempt }}
+          retention-days: 30
+      - name: Assemble origin Health reports
+        uses: Living-Proof-Labs/report-action@10d18ce64b24ab76542a3ca64db9d0eaac82f75d # v1.10.19
+        with:
+          target: ${{ github.repository }}#${{ steps.results.outputs.artifact-id }}
+          output: artifacts/site/reports
+          artifact-name: health-origin-report-${{ github.run_id }}-${{ github.run_attempt }}
+      - name: Validate origin Health reports and attach archived G1 report
+        env:
+          HEALTH_VERSION: ${{ needs.release.outputs.version }}
+        run: python3 tools/docs/origin_reports.py artifacts/site/reports
       - uses: actions/upload-pages-artifact@56afc609e74202658d3ffba0e8f6dda462b719fa # v3.0.1
         with:
           name: github-pages-${{ github.run_attempt }}
