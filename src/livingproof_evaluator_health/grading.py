@@ -44,6 +44,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
+from .dynamic import ROBOT_ADAPTER_NAMES
 from .evaluate import (
     MAX_DOCUMENT_BYTES,
     ManifestContext,
@@ -217,6 +218,20 @@ def _present(path: Path) -> bool:
     return True
 
 
+_ADAPTER_TO_ROBOT = {"lpl_go1": "go1", "lpl_g1": "g1", "lpl_t1": "t1"}
+_KNOWN_ROBOTS = frozenset(_ADAPTER_TO_ROBOT.values())
+
+
+def _normalize_robot(robot: str | None) -> str | None:
+    if not isinstance(robot, str):
+        return None
+    key = robot.strip().lower()
+    if not key:
+        return None
+    adapter = ROBOT_ADAPTER_NAMES.get(key)
+    return _ADAPTER_TO_ROBOT.get(adapter, key)
+
+
 def load_world_surfaces(
     evidence: Path,
     manifest: dict[str, Any],
@@ -227,6 +242,7 @@ def load_world_surfaces(
     run_root = evidence.resolve().parent
     rel_path = "world/world.json"
     expected_digests: list[tuple[str, str]] = []
+    has_x_world = False
 
     manifest_world = manifest.get("world")
     if isinstance(manifest_world, dict):
@@ -242,7 +258,7 @@ def load_world_surfaces(
         run_doc = json.loads(run_bytes, object_pairs_hook=pairs, parse_constant=invalid_constant)
         require(isinstance(run_doc, dict), "Expected JSON object: run.json")
         if context is not None:
-            context.record_verified(run_json_path, run_sha)
+            context.record_verified(run_json_path, run_sha, link_path=run_candidate)
         run_world = run_doc.get("world")
         if isinstance(run_world, dict):
             digest_hex = _normalize_digest(run_world.get("sha256"), "run.json world")
@@ -257,18 +273,26 @@ def load_world_surfaces(
             ]
             require(len(world_entries) <= 1, "Multiple x-world artifacts declared in run.json")
             if world_entries:
+                has_x_world = True
                 declared_path = world_entries[0].get("path")
                 require(
                     isinstance(declared_path, str) and bool(declared_path.strip()),
                     "Invalid x-world artifact path in run.json",
                 )
-                rel_path = declared_path
+                rel_path = declared_path.strip()
                 digest_hex = _normalize_digest(world_entries[0].get("sha256"), "x-world artifact")
                 if digest_hex is not None:
                     expected_digests.append(("run.json x-world artifact", digest_hex))
 
+    require(
+        len({hex_digest for _, hex_digest in expected_digests}) <= 1,
+        "World document SHA-256 mismatch between declarations",
+    )
+    world_declared = has_x_world or bool(expected_digests)
+    world_candidate = run_root / rel_path
     world_path = child(run_root, rel_path)
-    if not _present(run_root / rel_path):
+    if not _present(world_candidate):
+        require(not world_declared, f"Declared world document is missing: {rel_path}")
         return None
     world_bytes = read(world_path, MAX_DOCUMENT_BYTES)
     actual_sha = digest(world_bytes)
@@ -280,7 +304,7 @@ def load_world_surfaces(
     world_doc = json.loads(world_bytes, object_pairs_hook=pairs, parse_constant=invalid_constant)
     require(isinstance(world_doc, dict), f"Expected JSON object: {world_path.name}")
     if context is not None:
-        context.record_verified(world_path, actual_sha)
+        context.record_verified(world_path, actual_sha, link_path=world_candidate)
     return world_surfaces_from_document(world_doc, source=rel_path, sha256=actual_sha)
 
 
@@ -291,12 +315,13 @@ def _gazebo_base(name: str) -> str | None:
 
 def is_foot(name: str, robot: str | None) -> bool:
     base = _gazebo_base(name)
-    if robot == "go1":
+    normalized = _normalize_robot(robot)
+    if normalized == "go1":
         return name in _GO1_FEET or (base is not None and base in _GO1_FEET)
-    if robot == "g1":
+    if normalized == "g1":
         return name in _G1_FEET or (base is not None and base in _G1_FEET | _G1_FOOT_LINKS)
-    if robot == "t1":
-        return name in _T1_FEET or (base is not None and base in _T1_FOOT_LINKS)
+    if normalized == "t1":
+        return name in _T1_FEET | _T1_FOOT_LINKS or (base is not None and base in _T1_FOOT_LINKS)
     low = name.strip().lower()
     if low in {f.lower() for f in _GO1_FEET}:
         return True
@@ -311,6 +336,17 @@ def _looks_like_robot_body(name: str) -> bool:
     return any(tok in _ROBOT_BODY_TOKENS for tok in tokens)
 
 
+def _matches_prefix(name: str, prefixes: tuple[str, ...]) -> bool:
+    for prefix in prefixes:
+        if name == prefix:
+            return True
+        if name.startswith(prefix):
+            nxt = name[len(prefix)]
+            if nxt in ("-", "_") or nxt.isdigit():
+                return True
+    return False
+
+
 def _classify_surface(name: str, world_surfaces: WorldSurfaces | None) -> str | None:
     low = name.strip().lower()
     if not low:
@@ -321,9 +357,9 @@ def _classify_surface(name: str, world_surfaces: WorldSurfaces | None) -> str | 
         if low in world_surfaces.obstacles:
             return "declared-obstacle"
         return None
-    if low.startswith(WALKING_SURFACE_PREFIXES):
+    if _matches_prefix(low, WALKING_SURFACE_PREFIXES):
         return "prefix-walkable"
-    if low.startswith(WORLD_PREFIXES):
+    if _matches_prefix(low, WORLD_PREFIXES):
         return "prefix-obstacle"
     return None
 
@@ -355,12 +391,21 @@ def _classify_contact(
     b_foot = is_foot(b, robot)
     if a_foot and b_foot:
         return None
-    if a_foot:
-        return a, b, "unknown"
-    if b_foot:
-        return b, a, "unknown"
+    known_robot = _normalize_robot(robot) in _KNOWN_ROBOTS
     a_robot = _looks_like_robot_body(a)
     b_robot = _looks_like_robot_body(b)
+    # For unknown robots, a token-matched surface such as toe-rail touching a known
+    # non-foot body (e.g. left_shin) must not be skipped as a foot contact.
+    if a_foot and (known_robot or not b_robot):
+        return a, b, "unknown"
+    if b_foot and (known_robot or not a_robot):
+        return b, a, "unknown"
+    a_gz = _gazebo_base(a) is not None
+    b_gz = _gazebo_base(b) is not None
+    if b_gz and not a_gz:
+        return b, a, "unknown"
+    if a_gz and not b_gz:
+        return a, b, "unknown"
     if b_robot and not a_robot:
         return b, a, "unknown"
     return a, b, "unknown"

@@ -142,9 +142,9 @@ class ManifestContext:
         )
         self._verified_files = []
 
-    def record_verified(self, path, expected_sha256):
+    def record_verified(self, path, expected_sha256, *, link_path=None):
         """Record a digest-bound file read during evaluation to recheck before writing output."""
-        entry = (path, expected_sha256)
+        entry = (path, expected_sha256, link_path)
         if entry not in self._verified_files:
             self._verified_files.append(entry)
 
@@ -187,7 +187,12 @@ class ManifestContext:
                     digest(read(path, MAX_DOCUMENT_BYTES)) == expected,
                     f"Manifest changed: {path.name}",
                 )
-        for path, expected in self._verified_files:
+        for path, expected, link_path in self._verified_files:
+            if link_path is not None:
+                require(
+                    link_path.resolve() == path,
+                    f"Input changed: {link_path.name}",
+                )
             require(
                 digest(read(path, MAX_DOCUMENT_BYTES)) == expected,
                 f"Input changed: {path.name}",
