@@ -242,7 +242,7 @@ def _normalize_digest(value: Any, label: str) -> str | None:
     if value is None:
         return None
     require(isinstance(value, str), f"Invalid {label} SHA-256")
-    normalized = value.removeprefix("sha256:").strip().lower()
+    normalized = value.strip().lower().removeprefix("sha256:").strip()
     require(sha(normalized), f"Invalid {label} SHA-256")
     return normalized
 
@@ -353,6 +353,16 @@ def _gazebo_base(name: str) -> str | None:
     return base if sep and index.isdigit() else None
 
 
+def _has_obstacle_token(tokens: list[str]) -> bool:
+    for tok in tokens:
+        base = tok.rstrip("0123456789")
+        if tok in _OBSTACLE_TOKENS or base in _OBSTACLE_TOKENS:
+            return True
+        if base.endswith("s") and base[:-1] in _OBSTACLE_TOKENS:
+            return True
+    return False
+
+
 def is_foot(name: str, robot: str | None) -> bool:
     base = _gazebo_base(name)
     normalized = _normalize_robot(robot)
@@ -366,7 +376,7 @@ def is_foot(name: str, robot: str | None) -> bool:
     if low in {f.lower() for f in _GO1_FEET}:
         return True
     tokens = [tok for tok in _TOKEN_SPLIT.split(low) if tok]
-    if any(tok in _OBSTACLE_TOKENS for tok in tokens):
+    if _has_obstacle_token(tokens):
         return False
     return any(tok in _FOOT_TOKENS for tok in tokens)
 
@@ -375,6 +385,8 @@ def _looks_like_robot_body(name: str) -> bool:
     if _gazebo_base(name) is not None:
         return True
     tokens = [tok for tok in _TOKEN_SPLIT.split(name.strip().lower()) if tok]
+    if _has_obstacle_token(tokens):
+        return False
     return any(tok in _ROBOT_BODY_TOKENS for tok in tokens)
 
 
@@ -401,7 +413,7 @@ def _classify_surface(name: str, world_surfaces: WorldSurfaces | None) -> str | 
         return None
     if _matches_prefix(low, _WALKING_PREFIX_FORMS):
         tokens = [tok for tok in _TOKEN_SPLIT.split(low) if tok]
-        if any(tok in _OBSTACLE_TOKENS for tok in tokens):
+        if _has_obstacle_token(tokens):
             return "prefix-obstacle"
         return "prefix-walkable"
     if _matches_prefix(low, WORLD_PREFIXES):

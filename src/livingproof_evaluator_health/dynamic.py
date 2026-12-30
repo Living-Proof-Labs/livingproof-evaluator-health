@@ -81,7 +81,7 @@ DISTRIBUTION_ROBOTS = {
     "livingproof-unitree-go1": "go1",
     "livingproof-booster-t1": "t1",
 }
-_ROBOT_TOKEN = re.compile(r"(?:^|[-_])(g1|go1|t1)(?:[-_]|$)")
+_ROBOT_TOKEN = re.compile(r"(?:^|[-_\s/])(g1|go1|t1)(?:[-_\s/]|$)")
 _SOURCE_LABEL = {
     "run.json": "run.json provenance.robot",
     "run-manifest.json": "run-manifest.json robot",
