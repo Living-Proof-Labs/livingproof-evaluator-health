@@ -1,0 +1,90 @@
+{
+  "description": "Recorded release-qualification runs copied unchanged for Health grading regression tests (#419).",
+  "source": "https://docs.livingprooflabs.com/release-qualification/docs/reports/",
+  "runs": {
+    "t1-mujoco-watertight-doorway": {
+      "run_id": "01a2c2e9-366c-7664-83bc-333c379b46a3",
+      "trial": "walk-hallway-watertight-doorway-playground-booster-t1-hfb80d0df",
+      "run_verdict": "FAIL",
+      "url": "https://docs.livingprooflabs.com/release-qualification/docs/reports/index.html#run=01a2c2e9-366c-7664-83bc-333c379b46a3&evaluator=livingproof-health",
+      "files": {
+        "evidence-manifest/manifest.json": "sha256:ef1e49e127a11f398aa40cff96f9d405f67cc360dec2d87533b8696cdf315d16",
+        "evidence-manifest/trials/walk-hallway-watertight-doorway-playground-booster-t1-hfb80d0df/trial.json": "sha256:5a65f821561564e91e7602539454a9ec70e4cc4dd722d5490f0b4680202094a1",
+        "observation/host-health.json": "sha256:893ce4f4126a6a69a9fb0ba375120f728dd96e633e8f598cb6ee1490385a9afb",
+        "observation/observations.mcap": "sha256:53eb0cfbdcb504cfb57ac3315cecd010cf62dde085af50d70ff0671f2be5288a",
+        "observation/sim-observations.mcap": "sha256:97f8b4a40ef9b66b27cce011db39b3ec82dbeb6233b7ba85e9fdf7099574e3a1",
+        "run.json": "sha256:96f23855402d8d4e6c06477fa37762c758fc1611359b20f64609c82c3c90f621"
+      }
+    },
+    "t1-gazebo-watertight-doorway": {
+      "run_id": "01a2c3c1-c521-780b-872a-06a766191dab",
+      "trial": "walk-hallway-watertight-doorway-playground-booster-t1-haf3492e7",
+      "run_verdict": "FAIL",
+      "url": "https://docs.livingprooflabs.com/release-qualification/docs/reports/index.html#run=01a2c3c1-c521-780b-872a-06a766191dab&evaluator=livingproof-health",
+      "files": {
+        "evidence-manifest/manifest.json": "sha256:273d6ee2c912ebfd75dd17a9e728b2e1a0b31988c613a74b2665e637d148cf90",
+        "evidence-manifest/trials/walk-hallway-watertight-doorway-playground-booster-t1-haf3492e7/trial.json": "sha256:2122dd42710b53a44aabcf71555407c78ef1f04a84d4e8e23ce40f0ca03a68c8",
+        "observation/host-health.json": "sha256:09ccc1f5aa6c74338b2ee26b1600e701f13c98b397882da38bfe0f490a3d1330",
+        "observation/observations.mcap": "sha256:e48a6bd5f98fd1e8d500c9b52a13a1689534045c4580b9004ab4f0b7c0f1964b",
+        "observation/sim-observations.mcap": "sha256:0a6617700754798c6df8af38cc92848df7219df1d6119ce1748134b0e0ff2398",
+        "run.json": "sha256:5cf2fdb591bddc27fae985ae17a0ac01b04702c641ec0ed2e129db76f8c78bef"
+      }
+    },
+    "go1-gazebo-watertight-doorway": {
+      "run_id": "01a2c3c1-6f74-74c2-9e35-21b43ccb97ce",
+      "trial": "walk-hallway-watertight-doorway-playground-unitree-go1-hdfbf92df",
+      "run_verdict": "FAIL",
+      "url": "https://docs.livingprooflabs.com/release-qualification/docs/reports/index.html#run=01a2c3c1-6f74-74c2-9e35-21b43ccb97ce&evaluator=livingproof-health",
+      "files": {
+        "evidence-manifest/manifest.json": "sha256:1216c0f22941e81f20dd52d24affeefb24b8bb378fd468ee957e5351ffe366f2",
+        "evidence-manifest/trials/walk-hallway-watertight-doorway-playground-unitree-go1-hdfbf92df/trial.json": "sha256:28c1241886bc6076dae199285da6b4dc3cea765bbf30a3aabdfffbf421d18724",
+        "observation/host-health.json": "sha256:0e3d9714e8779244115ffc13f27d63ccb91582c5793132e1f7074b98e0fc244d",
+        "observation/observations.mcap": "sha256:98e3c4f430330c77398d5c79045d334f640e4c848d5d4158b0f30a911ce6ca52",
+        "observation/sim-observations.mcap": "sha256:8b4645023357131949aec7f34062e0896a173017703f6163229aad3c7f021899",
+        "run.json": "sha256:8a0dc0254aae55d13559ecb0ddf532763b61346bf637ba0156881db57cfc9ffa"
+      }
+    },
+    "t1-mujoco-doorway-90cm-nominal": {
+      "run_id": "01a2c3be-68b1-7d96-98d0-163c231bff16",
+      "trial": "walk-hallway-doorway-90cm-playground-booster-t1-mujoco-xbf4b8465",
+      "run_verdict": "PASS",
+      "url": "https://docs.livingprooflabs.com/release-qualification/docs/reports/index.html#run=01a2c3be-68b1-7d96-98d0-163c231bff16&evaluator=livingproof-health",
+      "files": {
+        "evidence-manifest/manifest.json": "sha256:a943c3370deee6de350b72e62df7dc1304c99b3f2a8cd108b35b15dc4d47b6e5",
+        "evidence-manifest/trials/walk-hallway-doorway-90cm-playground-booster-t1-mujoco-xbf4b8465/trial.json": "sha256:0e253395d3c4d4ab8b4c42db86b66ad6d85b7cde0db8af41378ce487e4ff8b37",
+        "observation/host-health.json": "sha256:f43a661719ae258531c3380b3e83b00250ea75adfc4886beb2fb15e56db4316a",
+        "observation/observations.mcap": "sha256:77212073421ef7c95b2a1218b9e74c8fd6567418df57cab10c31e401d216b46c",
+        "observation/sim-observations.mcap": "sha256:8329ff9473acfee0e049d44c7767b252df8b0ee40e2c2ecc5ecc7fa100269a5d",
+        "run.json": "sha256:eafd39061cfb9f821a849b199018ec8a4061239bd0d37cac317b495a2b77977f"
+      }
+    },
+    "g1-mujoco-walk-corner-left": {
+      "run_id": "01a2c3be-5f81-7d01-9cce-f79a0a42f8bc",
+      "trial": "g1-mujoco-walk-corner-left",
+      "run_verdict": "PASS",
+      "url": "https://docs.livingprooflabs.com/release-qualification/docs/reports/index.html#run=01a2c3be-5f81-7d01-9cce-f79a0a42f8bc&evaluator=livingproof-health",
+      "files": {
+        "evidence-manifest/manifest.json": "sha256:6f79e41f078f69060296c59bd0e473127cc2938cbba8f3beb4105587d645607b",
+        "evidence-manifest/trials/g1-mujoco-walk-corner-left/trial.json": "sha256:920b1b6d1e463363f89486c40d381be72f8a108e338312fb136b9ec64f46c91e",
+        "observation/host-health.json": "sha256:8fcd35d4ce316b53023f5bf90725a983be263f8a58d542345aec2f7c00975bf9",
+        "observation/observations.mcap": "sha256:7ace20373828775f4fe04becb2fa08eef7aeb2c7c4b2c887ee263ec83c35935d",
+        "observation/sim-observations.mcap": "sha256:a572148133d1ff860f6fcc96946b7da857c749f045319c3f33055c1605b3f023",
+        "run.json": "sha256:0e8ac2a367e613a0e16ebcc63e73d35c50f0c097a3ae2c87ad6aba441945fcc6"
+      }
+    },
+    "mock-missing-posture": {
+      "run_id": "01a2c3be-5e57-7c2c-8fca-4a5b68568c6f",
+      "trial": "mock-mock",
+      "run_verdict": "PASS",
+      "url": "https://docs.livingprooflabs.com/release-qualification/docs/reports/index.html#run=01a2c3be-5e57-7c2c-8fca-4a5b68568c6f&evaluator=livingproof-health",
+      "files": {
+        "evidence-manifest/manifest.json": "sha256:187c2f743d27355ee8e0de33cbcaf00ce0e4f4328379a30faa4db101798d7860",
+        "evidence-manifest/trials/mock-mock/trial.json": "sha256:39ac47dcaf8cb244ba7707396ba9f26047eab6cb74150ae6e9ba0e59a4d39d1a",
+        "observation/host-health.json": "sha256:1b91b29d755e0a234b6f8d04c74f3b11637a04727f42a9d1e217abe19f380e7f",
+        "observation/observations.mcap": "sha256:666a710141e958bb002432e044cb0c2d827e4f7c420b7ae7510b75ee55b715e6",
+        "observation/sim-observations.mcap": "sha256:11fc2d8ab734ae3d35ba8cf725b276d56583714e6facfaf6c72fba288e034e04",
+        "run.json": "sha256:031427c4a0ec8026ad5b77d66fff8b31840063b7a2af7b63a6b0cec921f93824"
+      }
+    }
+  }
+}

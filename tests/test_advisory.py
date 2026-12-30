@@ -30,7 +30,8 @@ FIXTURES = Path(__file__).parent / "fixtures"
 ORIGINAL = FIXTURES / "original-recording"
 PURPOSE = (
     "Recorded simulator posture and base height, separate from robot telemetry. "
-    "Optional advisory observations; no effect on grade, Scenario or Run Integrity."
+    "Grades recorded robot posture: FAIL on a fall, excessive tilt, or non-foot body "
+    "contact with a non-walking world surface. --advisory opts out of grading."
 )
 PLACEHOLDER = re.compile(r"\{([A-Za-z_][A-Za-z0-9_]*)\}")
 HALLWAYS = [
@@ -101,7 +102,7 @@ def run_advisory(tmp_path, manifest, result, media=None, extra=()):
     if media is not None:
         values["media_dir"] = str(media)
     implementation = descriptor()
-    argv = [*expand(implementation["arguments"], values), *extra]
+    argv = [*expand(implementation["arguments"], values), "--advisory", *extra]
     return run_cli(tmp_path, *argv, module=implementation["entrypoint"]["module"])
 
 
@@ -195,7 +196,7 @@ def test_health_json_keeps_per_trial_documents(tmp_path):
     health = parse(result.parent / "health.json")
     assert health["format"] == "livingproof-evaluator-health/1"
     # dynamic_health (#319) is the only additive top-level key.
-    assert set(health) == {"format", "trials", "dynamic_health"}
+    assert set(health) == {"format", "trials", "dynamic_health", "grading"}
     legacy = tmp_path / "legacy.json"
     per_trial = run_cli(
         tmp_path,
@@ -554,6 +555,7 @@ def test_long_status_is_shortened_on_the_cli(tmp_path, monkeypatch):
             str(ORIGINAL / "media"),
             "--out",
             str(result),
+            "--advisory",
         ]
     )
     assert code == 0
@@ -607,6 +609,7 @@ def test_advisory_parses_each_manifest_once_but_rereads_selected_trial_bytes(tmp
                 str(recording / "media"),
                 "--out",
                 str(result),
+                "--advisory",
             ]
         )
         == 0
@@ -663,6 +666,7 @@ def test_advisory_refuses_manifest_rewrite_before_publication(tmp_path, monkeypa
                 str(recording / "media"),
                 "--out",
                 str(result),
+                "--advisory",
             ]
         )
         == 2

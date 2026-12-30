@@ -1,0 +1,33 @@
+{
+  "format": "livingproof-hallway-evidence/2.0.0",
+  "id": "g1-mujoco-walk-corner-left",
+  "scenario": "walk-corner-left@0.3.0",
+  "parameters": {
+    "command_speed": 0.5,
+    "wall_clearance": 0.05,
+    "route_length": 5.5,
+    "clear_width": 1.5,
+    "robot_width": 0.52,
+    "robot_class": "humanoid",
+    "fall_base_height": 0.5,
+    "time_limit": 27.0,
+    "lateral_limit": 0.49,
+    "exit_segment": 0.75,
+    "fall_height": 0.5,
+    "fits_width": true
+  },
+  "world": {
+    "id": "hallway-corner",
+    "version": "0.3.0",
+    "sha256": "9f9157a5365d434456f6fc81cfe30f7fe578e29a9e94954a240ba51bfdc5812b"
+  },
+  "host_health": {
+    "path": "observation/host-health.json"
+  },
+  "trial": {
+    "name": "g1-mujoco-walk-corner-left",
+    "path": "trials/g1-mujoco-walk-corner-left/trial.json",
+    "sha256": "920b1b6d1e463363f89486c40d381be72f8a108e338312fb136b9ec64f46c91e",
+    "outcome": "PASS"
+  }
+}

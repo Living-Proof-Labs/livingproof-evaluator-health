@@ -17,7 +17,7 @@ uv run --locked python -m livingproof_evaluator_health \
   --media tests/fixtures/original-recording/media --trial 1 --output health.json
 ```
 
-Or write one advisory result for every trial in the manifest:
+Or write one graded Health result for every trial in the manifest (add `--advisory` for the advisory result with no verdict):
 
 ```sh
 uv run --locked python -m livingproof_evaluator_health \
@@ -30,7 +30,7 @@ That command follows `livingproof-evaluator.json`. It writes `result.json`,
 `health.json`, `health.md`, and one `health-timeline-trial-<index>.svg` per trial
 in the same directory. SVG charts show discrete recorded height and tilt samples
 against elapsed recorded time, with the declared fall-height reference if available.
-They do not interpolate missing data or add a health verdict. The advisory `health.json` keeps format
+They do not interpolate missing data. The graded result states the Health verdict in `scenario.verdict`. The advisory `health.json` keeps format
 `livingproof-evaluator-health/1` and holds every per-trial document in
 `trials`, in manifest order. The per-trial command's own `health.json` is
 unchanged. Neither output path may already exist. Repeating with a different
@@ -173,9 +173,11 @@ production manual deployment is paused. See the
 
 ## Recorded base height against a scenario criterion
 
-The advisory command now compares sampled simulator base heights with an explicitly
-verified scenario criterion. It still does not grade the robot, change Scenario's
-verdict, measure tilt, or establish uprightness throughout a trial.
+The manifest command compares sampled simulator base heights with an explicitly
+verified scenario criterion. Issue #419 adds graded Health verdicts on top of
+those observations: by default the result states PASS, FAIL or INCONCLUSIVE in
+`scenario.verdict`. `--advisory` keeps the earlier advisory result, which does
+not change the run verdict.
 
 The first offline source set supports robot-capability-specs v2.3.0
 (`57317e617014a6df97bb7fba9d92a890af8d42e5`), its walk-hallway 0.1.0 parameter

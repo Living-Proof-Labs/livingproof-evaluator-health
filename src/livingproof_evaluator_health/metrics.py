@@ -1265,15 +1265,23 @@ def build_descriptor_and_advisory(
     }
 
 
-def render_health_markdown(reports: list[dict[str, Any]]) -> str:
+def render_health_markdown(reports: list[dict[str, Any]], *, advisory_mode: bool = True) -> str:
     """Render health.md summary and relative timeline image links."""
+    if advisory_mode:
+        intro = (
+            "Advisory observations from recorded telemetry streams. "
+            "Health does not grade the run or establish physical robot health."
+        )
+    else:
+        intro = (
+            "Graded observations from recorded telemetry streams. "
+            "Health grades the recorded robot posture and can change the run verdict. "
+            "It does not establish physical robot health."
+        )
     lines: list[str] = [
         "# Health Observations",
         "",
-        (
-            "Advisory observations from recorded telemetry streams. "
-            "Health does not grade the run or establish physical robot health."
-        ),
+        intro,
         "",
     ]
     for report in reports:

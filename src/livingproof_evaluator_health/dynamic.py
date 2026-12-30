@@ -46,6 +46,19 @@ DYNAMIC_FORMAT = "livingproof-evaluator-health-dynamic/1"
 SNAPSHOT_FORMAT = "livingproof-health/1"
 GRADING = "none"
 PARTICIPATION = "advisory"
+# Default since #419: Health grades the recorded robot posture. grading stays
+# "none" because grading "robot" is reserved for the run's single Scenario
+# evaluator; the verdict itself is stated in the result (scenario.verdict).
+GRADED_PARTICIPATION = "grading"
+ADVISORY_MODE = False
+
+
+def participation_fields(advisory_mode: bool) -> dict:
+    if advisory_mode:
+        return {"advisory": True, "grading": GRADING, "participation": PARTICIPATION}
+    return {"advisory": False, "grading": GRADING, "participation": GRADED_PARTICIPATION}
+
+
 MAX_CONTEXT_BYTES = 4 << 20
 
 # Robot identity -> health adapter entry-point name. The reference Unitree G1
@@ -593,9 +606,7 @@ def evaluate_dynamic(
         "format": DYNAMIC_FORMAT,
         "contract": ADAPTER_CONTRACT,
         "entry_point_group": ENTRY_POINT_GROUP,
-        "advisory": True,
-        "grading": GRADING,
-        "participation": PARTICIPATION,
+        **participation_fields(ADVISORY_MODE),
         "trials": trials,
     }
     return dynamic, files
@@ -607,9 +618,7 @@ def unavailable_dynamic(reports: list[dict[str, Any]], reason: str) -> dict[str,
         "format": DYNAMIC_FORMAT,
         "contract": ADAPTER_CONTRACT,
         "entry_point_group": ENTRY_POINT_GROUP,
-        "advisory": True,
-        "grading": GRADING,
-        "participation": PARTICIPATION,
+        **participation_fields(ADVISORY_MODE),
         "trials": [
             {
                 "trial": (r.get("trial") or {}).get("index", 1) if isinstance(r, dict) else 1,
