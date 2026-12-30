@@ -209,6 +209,14 @@ def _normalize_digest(value: Any, label: str) -> str | None:
     return normalized
 
 
+def _present(path: Path) -> bool:
+    try:
+        path.lstat()
+    except FileNotFoundError:
+        return False
+    return True
+
+
 def load_world_surfaces(
     evidence: Path,
     manifest: dict[str, Any],
@@ -226,8 +234,9 @@ def load_world_surfaces(
         if digest_hex is not None:
             expected_digests.append(("evidence manifest", digest_hex))
 
-    run_json_path = run_root / "run.json"
-    if run_json_path.is_file():
+    run_candidate = run_root / "run.json"
+    if _present(run_candidate):
+        run_json_path = child(run_root, "run.json")
         run_bytes = read(run_json_path, MAX_DOCUMENT_BYTES)
         run_sha = digest(run_bytes)
         run_doc = json.loads(run_bytes, object_pairs_hook=pairs, parse_constant=invalid_constant)
@@ -259,7 +268,7 @@ def load_world_surfaces(
                     expected_digests.append(("run.json x-world artifact", digest_hex))
 
     world_path = child(run_root, rel_path)
-    if not world_path.exists():
+    if not _present(run_root / rel_path):
         return None
     world_bytes = read(world_path, MAX_DOCUMENT_BYTES)
     actual_sha = digest(world_bytes)
@@ -291,7 +300,8 @@ def is_foot(name: str, robot: str | None) -> bool:
     low = name.strip().lower()
     if low in {f.lower() for f in _GO1_FEET}:
         return True
-    return any(token in low for token in _FOOT_TOKENS)
+    tokens = [tok for tok in _TOKEN_SPLIT.split(low) if tok]
+    return any(tok in _FOOT_TOKENS for tok in tokens)
 
 
 def _looks_like_robot_body(name: str) -> bool:
@@ -424,7 +434,7 @@ def grade_trial(
         if not isinstance(contacts, list):
             continue
         contacts_seen = True
-        unnamed_obstacle: list[str] = []
+        unnamed_obstacle: list[tuple[str, str]] = []
         for contact in contacts:
             if not isinstance(contact, dict):
                 continue
@@ -450,7 +460,7 @@ def grade_trial(
                     )
                 continue
             if body == "":
-                unnamed_obstacle.append(surface)
+                unnamed_obstacle.append((surface, kind))
                 continue
             if first_obstacle is None:
                 surface_label = (
@@ -468,13 +478,16 @@ def grade_trial(
         # robot adapters, an unnamed contact with a non-walkable surface counts as a
         # non-foot contact only while the body is tipped past the upright tilt limit.
         if unnamed_obstacle and first_obstacle is None and _exceeds_tilt(tilt):
+            surface, kind = unnamed_obstacle[0]
+            surface_label = "unclassified world surface" if kind == "unknown" else "world surface"
             first_obstacle = {
                 "item": "contacts",
                 "body": "unnamed",
-                "surface": unnamed_obstacle[0],
+                "surface": surface,
                 "time_s": _seconds(time_ns),
+                "classification": kind,
                 "reason": (
-                    f"unnamed body touching world surface {unnamed_obstacle[0]} while tipped "
+                    f"unnamed body touching {surface_label} {surface} while tipped "
                     f"past {MAX_TILT_DEG:g} deg"
                 ),
             }
@@ -730,8 +743,8 @@ def apply_grading(result: dict[str, Any], grading: dict[str, Any]) -> dict[str, 
     if verdict == "PASS":
         descriptor["success_copy"] = (
             "Recorded robot posture stayed above the fall base height and within the "
-            f"{MAX_TILT_DEG:g} deg tilt limit, with no non-foot body touching a non-walking "
-            "world surface."
+            f"{MAX_TILT_DEG:g} deg tilt limit, with no non-foot body touching a non-walkable "
+            "or unknown world surface."
         )
     else:
         descriptor.pop("success_copy", None)
