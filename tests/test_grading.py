@@ -1049,3 +1049,254 @@ def test_robot_aliases_prefix_delimiters_and_unknown_contact_ordering():
     assert gz_body["verdict"] == "FAIL"
     assert gz_body["failures"][0]["body"] == "left_shin_geom_0"
     assert gz_body["failures"][0]["surface"] == "hand_rail"
+
+
+def test_symlink_loops_refuse_cleanly_pre_and_post_load(tmp_path):
+    import hashlib
+
+    from livingproof_evaluator_health.evaluate import ManifestContext, child
+    from livingproof_evaluator_health.grading import load_world_surfaces
+
+    loop_dir = tmp_path / "loop"
+    manifest_loop = _make_run(
+        loop_dir, run_id="g1-mujoco-walk-hallway", sim_msgs=[(0, _make_sim_msg(0, 0.0, z=0.74))]
+    )
+    world_dir = loop_dir / "world"
+    world_dir.mkdir()
+    link_a = world_dir / "world.json"
+    link_b = world_dir / "other.json"
+    link_a.symlink_to(link_b)
+    link_b.symlink_to(link_a)
+    with pytest.raises(ValueError, match="Symlink loop"):
+        child(loop_dir, "world/world.json")
+    proc = run_health(manifest_loop, tmp_path / "loop-out")
+    assert proc.returncode == 2
+    assert "symlink loop" in proc.stderr.lower()
+
+    post_dir = tmp_path / "post-loop"
+    manifest_post = _make_run(
+        post_dir, run_id="g1-mujoco-walk-hallway", sim_msgs=[(0, _make_sim_msg(0, 0.0, z=0.74))]
+    )
+    post_world = post_dir / "world"
+    post_world.mkdir()
+    real_world = post_world / "real.json"
+    raw = json.dumps({"geometry": [{"name": "floor", "type": "box", "role": "floor"}]}).encode(
+        "utf-8"
+    )
+    real_world.write_bytes(raw)
+    post_link = post_world / "world.json"
+    post_link.symlink_to(real_world)
+    manifest = json.loads(manifest_post.read_text(encoding="utf-8"))
+    manifest["world"] = {
+        "id": "custom",
+        "version": "0.1.0",
+        "sha256": hashlib.sha256(raw).hexdigest(),
+    }
+    manifest_post.write_text(json.dumps(manifest), encoding="utf-8")
+
+    ctx = ManifestContext(manifest_post.parent, None)
+    loaded, _ = ctx.manifest
+    assert load_world_surfaces(ctx.evidence, loaded, context=ctx) is not None
+    post_link.unlink()
+    post_link.symlink_to(post_link)
+    with pytest.raises(ValueError, match="Symlink loop"):
+        ctx.verify_unchanged()
+
+
+@pytest.mark.parametrize(
+    "surface",
+    [
+        "floor_obstacle",
+        "floor-obstacle",
+        "floor_door",
+        "ramp_rail",
+        "ramp-rail",
+        "step_wall",
+        "stair_railing",
+        "landing_guard",
+        "bump_obstacle",
+        "ground_wall",
+    ],
+)
+def test_prefix_fallback_treats_obstacle_suffixes_as_obstacles(surface):
+    from livingproof_evaluator_health.grading import grade_trial
+
+    report = {"trial": {"index": 1}, "threshold": {"value_m": 0.5}}
+    samples = [
+        {
+            "time_ns": "0",
+            "items": {
+                "base_pose": {"position": {"z": 0.74}, "orientation": [1.0, 0.0, 0.0, 0.0]},
+                "contacts": [{"geom_a": "left_shin", "geom_b": surface}],
+            },
+        }
+    ]
+    graded = grade_trial(report, samples, "g1")
+    assert graded["verdict"] == "FAIL"
+    assert graded["failures"][0]["classification"] == "prefix-obstacle"
+    assert graded["failures"][0]["surface"] == surface
+
+
+@pytest.mark.parametrize(
+    "surface",
+    ["stairs-1", "steps-1", "ramps-1", "landings-1", "bumps-1", "floors-1", "grounds-1"],
+)
+def test_prefix_fallback_accepts_plural_walkable_surfaces(surface):
+    from livingproof_evaluator_health.grading import grade_trial
+
+    report = {"trial": {"index": 1}, "threshold": {"value_m": 0.5}}
+    samples = [
+        {
+            "time_ns": "0",
+            "items": {
+                "base_pose": {"position": {"z": 0.74}, "orientation": [1.0, 0.0, 0.0, 0.0]},
+                "contacts": [{"geom_a": "left_shin", "geom_b": surface}],
+            },
+        }
+    ]
+    graded = grade_trial(report, samples, "g1")
+    assert graded["verdict"] == "PASS"
+    assert graded["attention"][0]["classification"] == "prefix-walkable"
+    assert graded["attention"][0]["surface"] == surface
+
+
+def test_unknown_robot_obstacle_foot_token_and_robot_text_normalization():
+    from livingproof_evaluator_health.grading import grade_trial, is_foot
+
+    assert is_foot("toe-rail", None) is False
+    assert is_foot("toe-rail", "custom") is False
+    assert is_foot("foot-guard", "custom") is False
+    assert is_foot("left_ankle_roll_link_geom_0", "g1-sim") is True
+    assert is_foot("FL_geom_0", "go1-sim") is True
+    assert is_foot("left_foot_link", "t1-sim") is True
+
+    report = {"trial": {"index": 1}, "threshold": {"value_m": 0.5}}
+
+    def snap(contacts):
+        return {
+            "time_ns": "0",
+            "items": {
+                "base_pose": {"position": {"z": 0.74}, "orientation": [1.0, 0.0, 0.0, 0.0]},
+                "contacts": contacts,
+            },
+        }
+
+    # Unknown robot: toe-rail is not a foot, so left_foot vs toe-rail stays a foot-only contact
+    # (PASS), while toe-rail vs left_shin or custom_bumper fails Health.
+    from livingproof_evaluator_health.grading import _classify_contact
+
+    assert _classify_contact("toe-rail", "left_foot", "custom", None) == (
+        "left_foot",
+        "toe-rail",
+        "unknown",
+    )
+    assert (
+        grade_trial(report, [snap([{"geom_a": "toe-rail", "geom_b": "left_foot"}])], "custom")[
+            "verdict"
+        ]
+        == "PASS"
+    )
+    assert (
+        grade_trial(report, [snap([{"geom_a": "toe-rail", "geom_b": "left_shin"}])], "custom")[
+            "verdict"
+        ]
+        == "FAIL"
+    )
+    assert (
+        grade_trial(report, [snap([{"geom_a": "toe-rail", "geom_b": "custom_bumper"}])], "custom")[
+            "verdict"
+        ]
+        == "FAIL"
+    )
+
+
+def test_normalized_x_world_path_and_combined_stepped_ramp_cap(tmp_path):
+    from livingproof_evaluator_health.evaluate import ManifestContext
+    from livingproof_evaluator_health.grading import (
+        load_world_surfaces,
+        world_surfaces_from_document,
+    )
+
+    with pytest.raises(ValueError, match="exceeds maximum stepped-ramp"):
+        world_surfaces_from_document(
+            {
+                "geometry": [
+                    {"name": "ramp-a", "type": "steps", "role": "ramp", "steps": 6_000},
+                    {"name": "ramp-b", "type": "steps", "role": "ramp", "steps": 6_000},
+                ]
+            }
+        )
+
+    for raw_path in ("./world/world.json", "world//world.json"):
+        run_dir = tmp_path / raw_path.replace("/", "_").replace(".", "dot")
+        manifest_path = _make_run(
+            run_dir, run_id="g1-mujoco-walk-hallway", sim_msgs=[(0, _make_sim_msg(0, 0.0, z=0.74))]
+        )
+        _write_world_doc(run_dir, {"geometry": [{"name": "floor", "type": "box", "role": "floor"}]})
+        (run_dir / "run.json").write_text(
+            json.dumps({"artifacts": [{"role": "x-world", "path": raw_path}]}),
+            encoding="utf-8",
+        )
+        ctx = ManifestContext(manifest_path.parent, None)
+        manifest, _ = ctx.manifest
+        ws = load_world_surfaces(ctx.evidence, manifest, context=ctx)
+        assert ws is not None
+        assert ws.source == "world/world.json"
+
+
+def test_metrics_non_foot_contacts_align_with_walkable_and_robot_foot_rules():
+    from livingproof_evaluator_health.grading import world_surfaces_from_document
+    from livingproof_evaluator_health.metrics import _is_non_foot_contact, compute_trial_health
+
+    ws = world_surfaces_from_document(
+        {
+            "geometry": [
+                {"name": "floor", "type": "box", "role": "floor"},
+                {"name": "stair-1", "type": "box", "role": "step"},
+                {"name": "landing-top", "type": "box", "role": "step"},
+                {"name": "ramp-ada", "type": "box", "role": "ramp"},
+                {"name": "deck-custom", "type": "box", "role": "floor"},
+            ]
+        }
+    )
+    assert _is_non_foot_contact("left_foot", "stair-1") is False
+    assert _is_non_foot_contact("left_foot", "landing-top") is False
+    assert _is_non_foot_contact("right_foot", "ramp-ada") is False
+    assert _is_non_foot_contact("left_foot", "deck-custom", world_surfaces=ws) is False
+    assert (
+        _is_non_foot_contact("left_ankle_roll_link_geom_0", "floor", world_surfaces=ws, robot="g1")
+        is False
+    )
+    assert _is_non_foot_contact("FL_geom_0", "floor", world_surfaces=ws, robot="go1") is False
+    assert _is_non_foot_contact("left_shin", "floor", world_surfaces=ws, robot="g1") is True
+    assert _is_non_foot_contact("left_shin", "landing-top", world_surfaces=ws, robot="g1") is True
+    assert _is_non_foot_contact("left_shin", "floor_obstacle") is True
+    assert _is_non_foot_contact("toe-rail", "left_foot") is True
+
+    # Non-string geom names are skipped instead of coerced to "None".
+    trial_doc = {
+        "observations": [
+            {
+                "tick": 0,
+                "time_s": 0.0,
+                "values": {
+                    "base_pose": {"position": [0.0, 0.0, 0.74], "quaternion": [1.0, 0.0, 0.0, 0.0]},
+                    "contacts": [
+                        {"geom_a": None, "geom_b": "floor"},
+                        {"geom_a": "left_foot", "geom_b": "stair-1"},
+                    ],
+                },
+            }
+        ]
+    }
+    report = compute_trial_health(
+        manifest={"trial": {"index": 1, "name": "g1-stairs"}, "threshold": {"value_m": 0.5}},
+        trial_index=1,
+        trial_name="g1-stairs",
+        observation_sha256="0" * 64,
+        trial_doc=trial_doc,
+        world_surfaces=ws,
+        robot="g1",
+    )
+    by_id = {m["id"]: m for m in report["metrics"]}
+    assert by_id["non_foot_contacts"]["value"] == 0

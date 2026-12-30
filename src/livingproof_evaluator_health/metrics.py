@@ -29,10 +29,6 @@ OBSERVATION_SIGNAL_LABELS: dict[str, str] = {
     "actuator_targets": "Actuator targets",
 }
 
-_QUAD_FOOT_GEOMS = frozenset({"fl", "fr", "rl", "rr"})
-_FLOOR_PREFIXES = ("floor", "ground")
-_FOOT_TOKENS = ("foot", "toe", "sole", "heel")
-
 _PLAIN_FORBIDDEN = re.compile(
     "["
     "<>"
@@ -146,28 +142,34 @@ def _engine_display(engine: str) -> str:
     return engine.capitalize() if engine and engine != "unknown" else "Unknown simulator"
 
 
-def _is_floor_geom(name: str) -> bool:
-    low = name.strip().lower()
-    return any(low.startswith(prefix) for prefix in _FLOOR_PREFIXES)
+def _is_floor_geom(name: str, world_surfaces: Any = None) -> bool:
+    from .grading import _classify_surface
+
+    return _classify_surface(name, world_surfaces) in ("declared-walkable", "prefix-walkable")
 
 
-def _is_foot_geom(name: str) -> bool:
-    low = name.strip().lower()
-    if low in _QUAD_FOOT_GEOMS:
-        return True
-    return any(token in low for token in _FOOT_TOKENS)
+def _is_foot_geom(name: str, robot: str | None = None) -> bool:
+    from .grading import is_foot
+
+    return is_foot(name, robot)
 
 
-def _is_non_foot_contact(geom_a: str, geom_b: str) -> bool:
+def _is_non_foot_contact(
+    geom_a: str,
+    geom_b: str,
+    *,
+    world_surfaces: Any = None,
+    robot: str | None = None,
+) -> bool:
     """Return True if either geom is a named non-foot robot body part."""
     a = geom_a.strip()
     b = geom_b.strip()
     for geom in (a, b):
         if not geom:
             continue
-        if _is_floor_geom(geom):
+        if _is_floor_geom(geom, world_surfaces=world_surfaces):
             continue
-        if _is_foot_geom(geom):
+        if _is_foot_geom(geom, robot=robot):
             continue
         return True
     return False
@@ -435,6 +437,8 @@ def compute_trial_health(
     sim_stream_meta: dict[str, Any] | None = None,
     rob_stream_meta: dict[str, Any] | None = None,
     timeline_files: list | None = None,
+    world_surfaces: Any = None,
+    robot: str | None = None,
 ) -> dict[str, Any]:
     """Compute honest per-trial health metrics and structured health.json payload."""
     engine = detect_engine(manifest, trial_name)
@@ -609,9 +613,11 @@ def compute_trial_health(
             for ct in contacts:
                 if not isinstance(ct, dict):
                     continue
-                ga = str(ct.get("geom_a", ""))
-                gb = str(ct.get("geom_b", ""))
-                if _is_non_foot_contact(ga, gb):
+                ga = ct.get("geom_a")
+                gb = ct.get("geom_b")
+                if not isinstance(ga, str) or not isinstance(gb, str):
+                    continue
+                if _is_non_foot_contact(ga, gb, world_surfaces=world_surfaces, robot=robot):
                     non_foot_events += 1
                     tick_had_non_foot = True
                     if first_non_foot_ns is None:
