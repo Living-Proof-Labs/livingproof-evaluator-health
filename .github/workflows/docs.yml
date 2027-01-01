@@ -104,7 +104,7 @@ jobs:
           image: ${{ steps.runtime-image.outputs.image }}
       - name: Verify nominal doorway run (PASS)
         id: verify-pass
-        uses: Living-Proof-Labs/verify-action@9d66f8aa627b06c34231fdcc9626b6608f4884df # v2.0.30
+        uses: Living-Proof-Labs/verify-action@d6d98f324c04b8140450b6108727eb0de084af8d # v2.0.32
         with:
           config: reports/verify/nominal-doorway-90cm.json
           output: ${{ runner.temp }}/health-results
@@ -113,7 +113,7 @@ jobs:
           commit: ${{ github.event.pull_request.head.sha || github.sha }}
       - name: Verify watertight doorway run (FAIL)
         id: verify-fail
-        uses: Living-Proof-Labs/verify-action@9d66f8aa627b06c34231fdcc9626b6608f4884df # v2.0.30
+        uses: Living-Proof-Labs/verify-action@d6d98f324c04b8140450b6108727eb0de084af8d # v2.0.32
         with:
           config: reports/verify/fall-watertight-doorway.json
           output: ${{ runner.temp }}/health-results
@@ -410,7 +410,7 @@ jobs:
           image: ${{ steps.runtime-image.outputs.image }}
       - name: Verify nominal doorway run (PASS)
         id: verify-pass
-        uses: Living-Proof-Labs/verify-action@9d66f8aa627b06c34231fdcc9626b6608f4884df # v2.0.30
+        uses: Living-Proof-Labs/verify-action@d6d98f324c04b8140450b6108727eb0de084af8d # v2.0.32
         with:
           config: reports/verify/nominal-doorway-90cm.json
           output: ${{ runner.temp }}/health-results
@@ -419,7 +419,7 @@ jobs:
           commit: ${{ needs.release.outputs.commit }}
       - name: Verify watertight doorway run (FAIL)
         id: verify-fail
-        uses: Living-Proof-Labs/verify-action@9d66f8aa627b06c34231fdcc9626b6608f4884df # v2.0.30
+        uses: Living-Proof-Labs/verify-action@d6d98f324c04b8140450b6108727eb0de084af8d # v2.0.32
         with:
           config: reports/verify/fall-watertight-doorway.json
           output: ${{ runner.temp }}/health-results
