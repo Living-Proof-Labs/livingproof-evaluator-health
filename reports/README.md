@@ -22,8 +22,10 @@ assets (`app.js` and stylesheet), `index.html#run=` detail links, and video
 replay container headers and declared SHA-256 digests. The retired downstream
 consumer-report republisher (`tools/docs/reports.py`) has been removed.
 
-`reports/legacy/unitree-g1/` is the archived v1.5.0 G1 report exactly as it was served
-(26 files including the old index and publication record are checked by
-`tools/docs/retained-site.sha256`; the `unitree-g1/` subtree is kept byte-for-byte).
-It is published unchanged under `reports/unitree-g1/` so existing archived links keep
-working.
+`reports/legacy/unitree-g1/` is the archived v1.5.0 G1 report subtree exactly as
+it was served (21 files verified against the preserved
+`tools/docs/legacy_health_history.json` receipt by
+`tools/docs/test_origin_reports.py`). It is published unchanged under
+`reports/unitree-g1/` so existing archived links keep working. The retired
+`retained-manual.yml` workflow and its legacy full-site recovery helpers have
+been removed.
