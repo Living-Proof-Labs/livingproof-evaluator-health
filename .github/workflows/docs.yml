@@ -131,7 +131,8 @@ jobs:
         uses: Living-Proof-Labs/report-action@10d18ce64b24ab76542a3ca64db9d0eaac82f75d # v1.10.19
         with:
           target: ${{ github.repository }}#${{ steps.results.outputs.artifact-id }}
-          output: artifacts/site/reports
+          output: ${{ github.workspace }}/artifacts/site/reports
+          image: ${{ steps.runtime-image.outputs.image }}
           artifact-name: health-origin-report-${{ github.run_id }}-${{ github.run_attempt }}
       - name: Validate origin Health reports and attach archived G1 report
         env:
@@ -438,7 +439,8 @@ jobs:
         uses: Living-Proof-Labs/report-action@10d18ce64b24ab76542a3ca64db9d0eaac82f75d # v1.10.19
         with:
           target: ${{ github.repository }}#${{ steps.results.outputs.artifact-id }}
-          output: artifacts/site/reports
+          output: ${{ github.workspace }}/artifacts/site/reports
+          image: ${{ steps.runtime-image.outputs.image }}
           artifact-name: health-origin-report-${{ github.run_id }}-${{ github.run_attempt }}
       - name: Validate origin Health reports and attach archived G1 report
         env:
