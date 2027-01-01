@@ -1,0 +1,26 @@
+{
+  "format": "livingproof-verifier-config/2.0.0",
+  "trial": {
+    "configuration": "playground",
+    "scenario": "walk-hallway-watertight-doorway@0.1.0",
+    "world": {
+      "id": "hallway-open",
+      "version": "0.8.0"
+    },
+    "command": {
+      "velocity_command": [
+        0.5,
+        0,
+        0
+      ]
+    }
+  },
+  "evaluators": [
+    {
+      "descriptor": "../../livingproof-evaluator.json"
+    },
+    {
+      "descriptor": "evaluators/run-integrity.json"
+    }
+  ]
+}

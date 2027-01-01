@@ -315,7 +315,7 @@ def _write_world_doc(run_root: Path, world_doc: dict) -> tuple[str, Path]:
 
 
 def test_g1_gazebo_descend_stairs_treats_landing_shin_as_attention_and_fails_on_wall(tmp_path):
-    source = ROOT / "reports" / "sources" / "runs" / "01a2c3c1-d48a-704b-a088-44f084af972e"
+    source = ROOT / "tests" / "fixtures" / "grading" / "g1-gazebo-descend-stairs-straight"
     run = tmp_path / "g1-descend"
     shutil.copytree(source, run)
     out = tmp_path / "g1-descend-out"
@@ -349,7 +349,7 @@ def test_g1_gazebo_descend_stairs_upright_landing_prefix_passes(tmp_path):
 
     from livingproof_evaluator_health.grading import grade_trial, world_surfaces_from_document
 
-    source = ROOT / "reports" / "sources" / "runs" / "01a2c3c1-d48a-704b-a088-44f084af972e"
+    source = ROOT / "tests" / "fixtures" / "grading" / "g1-gazebo-descend-stairs-straight"
     world_doc = json.loads((source / "world" / "world.json").read_text(encoding="utf-8"))
     world_surfaces = world_surfaces_from_document(world_doc, source="world/world.json")
     all_samples = [
