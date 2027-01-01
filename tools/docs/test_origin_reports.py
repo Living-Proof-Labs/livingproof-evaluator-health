@@ -341,3 +341,26 @@ class OriginReportsTest(unittest.TestCase):
         _seed_run(self.reports, self.fail_id, health_verdict="PASS")
         with self.assertRaises(SystemExit):
             finalize(self.reports, health_version="2.3.31", release_commit="a" * 40)
+
+    def test_legacy_unitree_g1_matches_preserved_receipt(self) -> None:
+        receipt_bytes = Path(__file__).with_name("legacy_health_history.json").read_bytes()
+        self.assertEqual(
+            hashlib.sha256(receipt_bytes).hexdigest(),
+            "909275884c5812e272367ab6f96cd5317f355a30efa85636872537f7c0b2ef2e",
+        )
+        receipt = json.loads(receipt_bytes)
+        expected = {
+            name: digest
+            for name, digest in receipt["files"].items()
+            if name.startswith("unitree-g1/")
+        }
+        self.assertEqual(len(expected), 21)
+        legacy_root = Path(__file__).resolve().parents[2] / "reports" / "legacy"
+        self.assertTrue(legacy_root.is_dir() and not legacy_root.is_symlink())
+        actual = {}
+        for path in legacy_root.rglob("*"):
+            self.assertFalse(path.is_symlink(), f"Unexpected symlink: {path}")
+            if path.is_file():
+                rel = path.relative_to(legacy_root).as_posix()
+                actual[rel] = hashlib.sha256(path.read_bytes()).hexdigest()
+        self.assertEqual(actual, expected)
