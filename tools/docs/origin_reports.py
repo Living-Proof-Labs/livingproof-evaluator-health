@@ -4,22 +4,62 @@
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import os
+import re
 import shutil
-from pathlib import Path
+from html.parser import HTMLParser
+from pathlib import Path, PurePosixPath
 
 from livingproof_evaluator_health.identity import semantic_package_version
 
 ROOT = Path(__file__).resolve().parents[2]
 LEGACY = ROOT / "reports" / "legacy"
 HEALTH_ID = "livingproof-health"
-ALLOWED_EVALUATORS = {HEALTH_ID, "livingproof-run-integrity", "livingproof-scenario"}
+RUN_INTEGRITY_ID = "livingproof-run-integrity"
+ALLOWED_EVALUATORS = {HEALTH_ID, RUN_INTEGRITY_ID, "livingproof-scenario"}
 FORBIDDEN_EVALUATORS = {"ai-agent"}
 EXPECTED_SCENARIOS = {
     ("walk-hallway-doorway-90cm", "0.1.0"): "PASS",
     ("walk-hallway-watertight-doorway", "0.1.0"): "FAIL",
 }
+WEBM_MAGIC = b"\x1a\x45\xdf\xa3"
+IMAGE_TAG_VERSION = re.compile(r":(\d+\.\d+\.\d+)(?:@|$)")
+
+
+class _ReportIndexParser(HTMLParser):
+    def __init__(self) -> None:
+        super().__init__()
+        self.scripts: list[str] = []
+        self.stylesheets: list[str] = []
+
+    def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
+        attr_map = dict(attrs)
+        if tag == "script" and attr_map.get("src"):
+            self.scripts.append(attr_map["src"] or "")
+        if tag == "link" and attr_map.get("rel") == "stylesheet" and attr_map.get("href"):
+            self.stylesheets.append(attr_map["href"] or "")
+
+
+def _is_safe_rel(rel: str) -> bool:
+    if not rel or rel.startswith("/") or "\\" in rel or any(ord(ch) < 32 for ch in rel):
+        return False
+    parts = PurePosixPath(rel).parts
+    return bool(parts) and all(part not in {"", ".", ".."} for part in parts)
+
+
+def _has_video_header(data: bytes, path: str) -> bool:
+    if path.endswith(".webm"):
+        return len(data) >= 4 and data.startswith(WEBM_MAGIC)
+    if path.endswith(".mp4"):
+        return len(data) >= 12 and data[4:8] == b"ftyp"
+    return False
+
+
+def _expected_image_version(runtime_image: str) -> str | None:
+    match = IMAGE_TAG_VERSION.search(runtime_image)
+    return match.group(1) if match else None
 
 
 def _read_json(path: Path) -> dict:
@@ -38,8 +78,16 @@ def finalize(
     release_commit: str = "",
     runtime_image: str = "",
 ) -> dict:
-    if not (reports_dir / "index.html").is_file() or not (reports_dir / "index.json").is_file():
+    index_html_path = reports_dir / "index.html"
+    if not index_html_path.is_file() or not (reports_dir / "index.json").is_file():
         raise SystemExit(f"Missing assembled report index under {reports_dir}")
+
+    parser = _ReportIndexParser()
+    parser.feed(index_html_path.read_text(encoding="utf-8"))
+    if not any(src == "app.js" or src.endswith("/app.js") for src in parser.scripts):
+        raise SystemExit("Assembled reports index.html does not load app.js")
+    if not parser.stylesheets:
+        raise SystemExit("Assembled reports index.html does not link a stylesheet")
 
     index = _read_json(reports_dir / "index.json")
     run_entries = index.get("runs")
@@ -49,27 +97,36 @@ def finalize(
     records: list[dict] = []
     seen_scenarios: set[tuple[str, str]] = set()
     detected_health_version = semantic_package_version(health_version) if health_version else ""
+    expected_image_version = _expected_image_version(runtime_image)
 
     for entry in run_entries:
         run_id = entry.get("id", "")
         run_dir = reports_dir / "runs" / run_id
         manifest = _read_json(run_dir / "run.json")
         evaluators = manifest.get("evaluators", [])
-        eval_ids = {e.get("id") for e in evaluators}
+        raw_eval_ids = [e.get("id") for e in evaluators]
+        if not all(isinstance(eid, str) and eid for eid in raw_eval_ids):
+            raise SystemExit(f"Run {run_id} has evaluator entry with invalid id")
+        eval_ids = set(raw_eval_ids)
 
         forbidden = [
             eid
             for eid in eval_ids
-            if eid in FORBIDDEN_EVALUATORS
-            or (isinstance(eid, str) and eid.startswith("human-review-"))
+            if eid in FORBIDDEN_EVALUATORS or eid.startswith("human-review-")
         ]
         if forbidden:
             raise SystemExit(f"Run {run_id} includes disallowed downstream evaluators: {forbidden}")
         unexpected = [eid for eid in eval_ids if eid not in ALLOWED_EVALUATORS]
         if unexpected:
             raise SystemExit(f"Run {run_id} includes unexpected evaluators: {unexpected}")
-        if "livingproof-run-integrity" not in eval_ids:
-            raise SystemExit(f"Run {run_id} is missing livingproof-run-integrity")
+        if RUN_INTEGRITY_ID not in eval_ids:
+            raise SystemExit(f"Run {run_id} is missing {RUN_INTEGRITY_ID}")
+        integrity_entry = next(e for e in evaluators if e.get("id") == RUN_INTEGRITY_ID)
+        if not isinstance(integrity_entry.get("version"), str) or not integrity_entry["version"]:
+            raise SystemExit(f"Run {run_id} is missing {RUN_INTEGRITY_ID} version")
+        integrity_result_path = run_dir / "evaluators" / RUN_INTEGRITY_ID / "result.json"
+        if not integrity_result_path.is_file():
+            raise SystemExit(f"Run {run_id} is missing {integrity_result_path}")
 
         health_entries = [e for e in evaluators if e.get("id") == HEALTH_ID]
         if len(health_entries) != 1:
@@ -90,6 +147,16 @@ def finalize(
                 raise SystemExit(
                     f"Run {run_id} recorded commit {recorded_commit!r}, expected {release_commit!r}"
                 )
+        recorded_image_version = manifest.get("provenance", {}).get("image", {}).get("version")
+        if (
+            expected_image_version
+            and recorded_image_version
+            and recorded_image_version != expected_image_version
+        ):
+            raise SystemExit(
+                f"Run {run_id} recorded image version {recorded_image_version!r}, "
+                f"expected {expected_image_version!r}"
+            )
 
         health_result_path = run_dir / "evaluators" / HEALTH_ID / "result.json"
         if not health_result_path.is_file():
@@ -103,13 +170,26 @@ def finalize(
         if health_result.get("scenario", {}).get("verdict") != verdict:
             raise SystemExit(f"Run {run_id} manifest verdict disagrees with Health result.json")
 
-        videos = [
-            a.get("path", "")
+        video_artifacts = [
+            a
             for a in manifest.get("artifacts", [])
-            if str(a.get("path", "")).endswith((".webm", ".mp4"))
+            if isinstance(a, dict) and str(a.get("path", "")).endswith((".webm", ".mp4"))
         ]
-        if not videos or not all((run_dir / rel).is_file() for rel in videos):
+        if not video_artifacts:
             raise SystemExit(f"Run {run_id} is missing recorded video replay media")
+        for artifact in video_artifacts:
+            rel = str(artifact.get("path", ""))
+            if not _is_safe_rel(rel):
+                raise SystemExit(f"Run {run_id} has unsafe video replay path {rel!r}")
+            video_path = run_dir / rel
+            if not video_path.is_file():
+                raise SystemExit(f"Run {run_id} is missing recorded video replay media: {rel}")
+            raw_video = video_path.read_bytes()
+            if not _has_video_header(raw_video, rel):
+                raise SystemExit(f"Run {run_id} video replay has invalid container header: {rel}")
+            declared_sha = artifact.get("sha256")
+            if declared_sha is not None and hashlib.sha256(raw_video).hexdigest() != declared_sha:
+                raise SystemExit(f"Run {run_id} video replay SHA-256 mismatch: {rel}")
 
         scenario = manifest.get("scenario", {})
         scenario_ref = (scenario.get("id"), scenario.get("version"))

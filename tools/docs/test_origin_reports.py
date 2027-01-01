@@ -1,12 +1,16 @@
 # SPDX-License-Identifier: Apache-2.0
 """Tests for origin report validation and publication metadata generation."""
 
+import hashlib
 import json
 import tempfile
 import unittest
 from pathlib import Path
 
 from origin_reports import finalize
+
+VALID_WEBM = b"\x1a\x45\xdf\xa3" + b"\x00" * 16
+VALID_MP4 = b"\x00\x00\x00\x18ftypisom" + b"\x00" * 8
 
 
 def _write_json(path: Path, value: object) -> None:
@@ -21,8 +25,13 @@ def _seed_run(
     health_verdict: str,
     health_version: str = "2.3.31",
     commit: str = "a" * 40,
+    image_version: str = "17.9.28",
     evaluators: list[dict] | None = None,
     with_video: bool = True,
+    video_name: str = "video/trial.webm",
+    video_bytes: bytes = VALID_WEBM,
+    video_sha256: str | None = None,
+    with_integrity_result: bool = True,
     scenario_id: str | None = None,
 ) -> None:
     run_dir = reports_dir / "runs" / run_id
@@ -34,12 +43,32 @@ def _seed_run(
             "scenario": {"verdict": health_verdict, "summary": f"Health {health_verdict}"},
         },
     )
+    if with_integrity_result:
+        _write_json(
+            run_dir / "evaluators" / "livingproof-run-integrity" / "result.json",
+            {
+                "format": "livingproof-evaluator-result/2.0.0",
+                "evaluator": {"id": "livingproof-run-integrity", "version": "3.2.7"},
+                "scenario": {"verdict": "PASS"},
+            },
+        )
     artifacts = []
     if with_video:
-        video = run_dir / "video" / "trial.webm"
-        video.parent.mkdir(parents=True, exist_ok=True)
-        video.write_bytes(b"webm")
-        artifacts.append({"path": "video/trial.webm", "role": "video"})
+        if ".." not in video_name and not video_name.startswith("/"):
+            video = run_dir / video_name
+            video.parent.mkdir(parents=True, exist_ok=True)
+            video.write_bytes(video_bytes)
+        artifacts.append(
+            {
+                "path": video_name,
+                "role": "video",
+                "sha256": (
+                    video_sha256
+                    if video_sha256 is not None
+                    else hashlib.sha256(video_bytes).hexdigest()
+                ),
+            }
+        )
     if evaluators is None:
         evaluators = [
             {"id": "livingproof-health", "version": health_version, "verdict": health_verdict},
@@ -61,7 +90,7 @@ def _seed_run(
                 ),
                 "version": "0.1.0",
             },
-            "provenance": {"commit": commit},
+            "provenance": {"commit": commit, "image": {"version": image_version}},
             "evaluators": evaluators,
             "artifacts": artifacts,
         },
@@ -74,7 +103,9 @@ class OriginReportsTest(unittest.TestCase):
         self.addCleanup(self.temp.cleanup)
         self.reports = Path(self.temp.name) / "reports"
         self.reports.mkdir()
-        (self.reports / "index.html").write_text('<script src="app.js"></script>')
+        (self.reports / "index.html").write_text(
+            '<link rel="stylesheet" href="style.css"><script src="app.js"></script>'
+        )
         self.pass_id = "01a2c5f3-61eb-769b-9a52-f762894ad6d7"
         self.fail_id = "01a2c5f5-4275-719d-9714-dafface194f3"
         _write_json(
@@ -84,13 +115,19 @@ class OriginReportsTest(unittest.TestCase):
 
     def test_finalize_valid_origin_reports(self) -> None:
         _seed_run(self.reports, self.pass_id, health_verdict="PASS")
-        _seed_run(self.reports, self.fail_id, health_verdict="FAIL")
+        _seed_run(
+            self.reports,
+            self.fail_id,
+            health_verdict="FAIL",
+            video_name="video/trial.mp4",
+            video_bytes=VALID_MP4,
+        )
         pub = finalize(
             self.reports,
             health_version="2.3.31",
             release_tag="v2.3.31",
             release_commit="a" * 40,
-            runtime_image="ghcr.io/living-proof-labs/livingproof:17.9.28",
+            runtime_image="ghcr.io/living-proof-labs/livingproof:17.9.28@sha256:" + "0" * 64,
         )
         self.assertEqual(pub["health_version"], "2.3.31")
         self.assertEqual({r["health_verdict"] for r in pub["runs"]}, {"PASS", "FAIL"})
@@ -125,24 +162,80 @@ class OriginReportsTest(unittest.TestCase):
             finalize(self.reports, health_version="2.3.31")
 
     def test_rejects_downstream_ai_or_human_evaluators(self) -> None:
+        for extra in (
+            {"id": "ai-agent", "version": "1.0.0", "verdict": "PASS"},
+            {"id": "human-review-aaron", "version": "1.0.0", "verdict": "PASS"},
+        ):
+            with self.subTest(extra=extra["id"]):
+                _seed_run(
+                    self.reports,
+                    self.pass_id,
+                    health_verdict="PASS",
+                    evaluators=[
+                        {"id": "livingproof-health", "version": "2.3.31", "verdict": "PASS"},
+                        {"id": "livingproof-run-integrity", "version": "3.2.7", "verdict": "PASS"},
+                        extra,
+                    ],
+                )
+                _seed_run(self.reports, self.fail_id, health_verdict="FAIL")
+                with self.assertRaisesRegex(SystemExit, "disallowed downstream evaluators"):
+                    finalize(self.reports, health_version="2.3.31", release_commit="a" * 40)
+
+    def test_rejects_missing_integrity_result_or_version(self) -> None:
+        _seed_run(self.reports, self.pass_id, health_verdict="PASS", with_integrity_result=False)
+        _seed_run(self.reports, self.fail_id, health_verdict="FAIL")
+        with self.assertRaisesRegex(SystemExit, "livingproof-run-integrity/result.json"):
+            finalize(self.reports, health_version="2.3.31", release_commit="a" * 40)
+
         _seed_run(
             self.reports,
             self.pass_id,
             health_verdict="PASS",
             evaluators=[
                 {"id": "livingproof-health", "version": "2.3.31", "verdict": "PASS"},
-                {"id": "livingproof-run-integrity", "version": "3.2.7", "verdict": "PASS"},
-                {"id": "ai-agent", "version": "1.0.0", "verdict": "PASS"},
+                {"id": "livingproof-run-integrity", "version": "", "verdict": "PASS"},
             ],
         )
-        _seed_run(self.reports, self.fail_id, health_verdict="FAIL")
-        with self.assertRaises(SystemExit):
+        with self.assertRaisesRegex(SystemExit, "missing livingproof-run-integrity version"):
             finalize(self.reports, health_version="2.3.31", release_commit="a" * 40)
 
-    def test_rejects_missing_video(self) -> None:
-        _seed_run(self.reports, self.pass_id, health_verdict="PASS", with_video=False)
+    def test_rejects_mismatched_image_version(self) -> None:
+        _seed_run(self.reports, self.pass_id, health_verdict="PASS", image_version="17.9.27")
+        _seed_run(self.reports, self.fail_id, health_verdict="FAIL", image_version="17.9.28")
+        with self.assertRaisesRegex(SystemExit, "recorded image version"):
+            finalize(
+                self.reports,
+                health_version="2.3.31",
+                runtime_image="ghcr.io/living-proof-labs/livingproof:17.9.28",
+            )
+
+    def test_rejects_missing_stylesheet_or_app_js(self) -> None:
+        _seed_run(self.reports, self.pass_id, health_verdict="PASS")
         _seed_run(self.reports, self.fail_id, health_verdict="FAIL")
-        with self.assertRaises(SystemExit):
+        (self.reports / "index.html").write_text('<script src="app.js"></script>')
+        with self.assertRaisesRegex(SystemExit, "stylesheet"):
+            finalize(self.reports, health_version="2.3.31")
+        (self.reports / "index.html").write_text('<link rel="stylesheet" href="style.css">')
+        with self.assertRaisesRegex(SystemExit, "app.js"):
+            finalize(self.reports, health_version="2.3.31")
+
+    def test_rejects_missing_corrupt_unsafe_or_tampered_video(self) -> None:
+        _seed_run(self.reports, self.fail_id, health_verdict="FAIL")
+
+        _seed_run(self.reports, self.pass_id, health_verdict="PASS", with_video=False)
+        with self.assertRaisesRegex(SystemExit, "missing recorded video"):
+            finalize(self.reports, health_version="2.3.31", release_commit="a" * 40)
+
+        _seed_run(self.reports, self.pass_id, health_verdict="PASS", video_bytes=b"not-a-webm")
+        with self.assertRaisesRegex(SystemExit, "invalid container header"):
+            finalize(self.reports, health_version="2.3.31", release_commit="a" * 40)
+
+        _seed_run(self.reports, self.pass_id, health_verdict="PASS", video_sha256="0" * 64)
+        with self.assertRaisesRegex(SystemExit, "SHA-256 mismatch"):
+            finalize(self.reports, health_version="2.3.31", release_commit="a" * 40)
+
+        _seed_run(self.reports, self.pass_id, health_verdict="PASS", video_name="../outside.webm")
+        with self.assertRaisesRegex(SystemExit, "unsafe video replay path"):
             finalize(self.reports, health_version="2.3.31", release_commit="a" * 40)
 
     def test_rejects_swapped_scenario_verdicts(self) -> None:

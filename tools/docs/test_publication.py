@@ -224,20 +224,45 @@ class PublicationTest(unittest.TestCase):
                 pass_id = "01a2c3be-68b1-7d96-98d0-163c231bff16"
                 fail_id = "01a2c2e9-366c-7664-83bc-333c379b46a3"
 
-                def write_run(run_id, verdict):
+                valid_webm = b"\x1a\x45\xdf\xa3" + b"\x00" * 16
+                webm_sha = hashlib.sha256(valid_webm).hexdigest()
+
+                def write_run(
+                    run_id, verdict, evaluators=None, video_bytes=valid_webm, video_sha=webm_sha
+                ):
                     health = root / f"reports/runs/{run_id}/evaluators/livingproof-health"
                     health.mkdir(parents=True, exist_ok=True)
                     (health / "result.json").write_text("{}")
+                    integrity = root / f"reports/runs/{run_id}/evaluators/livingproof-run-integrity"
+                    integrity.mkdir(parents=True, exist_ok=True)
+                    (integrity / "result.json").write_text("{}")
+                    video = root / f"reports/runs/{run_id}/video/trial.webm"
+                    video.parent.mkdir(parents=True, exist_ok=True)
+                    video.write_bytes(video_bytes)
+                    if evaluators is None:
+                        evaluators = [
+                            {
+                                "id": "livingproof-health",
+                                "version": "2.3.23",
+                                "verdict": verdict,
+                            },
+                            {
+                                "id": "livingproof-run-integrity",
+                                "version": "3.2.7",
+                                "verdict": "PASS",
+                            },
+                        ]
                     (root / f"reports/runs/{run_id}/run.json").write_text(
                         json.dumps(
                             {
-                                "evaluators": [
+                                "evaluators": evaluators,
+                                "artifacts": [
                                     {
-                                        "id": "livingproof-health",
-                                        "version": "2.3.23",
-                                        "verdict": verdict,
+                                        "path": "video/trial.webm",
+                                        "role": "video",
+                                        "sha256": video_sha,
                                     }
-                                ]
+                                ],
                             }
                         )
                     )
@@ -245,22 +270,72 @@ class PublicationTest(unittest.TestCase):
                 write_run(pass_id, "PASS")
                 write_run(fail_id, "FAIL")
                 detail = root / f"reports/runs/{fail_id}/evaluators/livingproof-health/result.json"
-                (root / "reports/index.html").write_text('<script src="app.js"></script>')
-                publication = root / "reports/publication.json"
-                publication.write_text(
-                    json.dumps(
-                        {
-                            "release_commit": SHA,
-                            "release_tag": "v1.2.3",
-                            "health_version": "2.3.23",
-                            "runs": [
-                                {"id": pass_id, "health_verdict": "PASS"},
-                                {"id": fail_id, "health_verdict": "FAIL"},
-                            ],
-                        }
-                    )
+                (root / "reports/index.html").write_text(
+                    '<link rel="stylesheet" href="style.css"><script src="app.js"></script>'
                 )
+                publication = root / "reports/publication.json"
+                valid_publication = {
+                    "release_commit": SHA,
+                    "release_tag": "v1.2.3",
+                    "runtime_image": "ghcr.io/living-proof-labs/livingproof:17.9.38",
+                    "health_version": "2.3.23",
+                    "runs": [
+                        {
+                            "id": pass_id,
+                            "health_verdict": "PASS",
+                            "detail": f"index.html#run={pass_id}&evaluator=livingproof-health",
+                        },
+                        {
+                            "id": fail_id,
+                            "health_verdict": "FAIL",
+                            "detail": f"index.html#run={fail_id}&evaluator=livingproof-health",
+                        },
+                    ],
+                }
+                publication.write_text(json.dumps(valid_publication))
                 check(url, SHA, "1.2.3", reports=True)
+                publication.write_text(json.dumps({**valid_publication, "runtime_image": None}))
+                with self.assertRaisesRegex(ValueError, "runtime_image"):
+                    check(url, SHA, "1.2.3", reports=True)
+                bad_detail = json.loads(json.dumps(valid_publication))
+                bad_detail["runs"][0]["detail"] = "runs/other/index.html"
+                publication.write_text(json.dumps(bad_detail))
+                with self.assertRaisesRegex(ValueError, "detail link"):
+                    check(url, SHA, "1.2.3", reports=True)
+                publication.write_text(json.dumps(valid_publication))
+                write_run(
+                    pass_id,
+                    "PASS",
+                    evaluators=[
+                        {"id": "livingproof-health", "version": "2.3.23", "verdict": "PASS"},
+                        {"id": "livingproof-run-integrity", "version": "3.2.7", "verdict": "PASS"},
+                        {"id": "ai-agent", "version": "1.0.0", "verdict": "PASS"},
+                    ],
+                )
+                with self.assertRaisesRegex(ValueError, "disallowed evaluators"):
+                    check(url, SHA, "1.2.3", reports=True)
+                write_run(
+                    pass_id,
+                    "PASS",
+                    evaluators=[
+                        {"id": "livingproof-health", "version": "2.3.23", "verdict": "PASS"},
+                    ],
+                )
+                with self.assertRaisesRegex(ValueError, "livingproof-run-integrity"):
+                    check(url, SHA, "1.2.3", reports=True)
+                write_run(pass_id, "PASS", video_bytes=b"bad")
+                with self.assertRaisesRegex(ValueError, "invalid header"):
+                    check(url, SHA, "1.2.3", reports=True)
+                write_run(pass_id, "PASS", video_sha="0" * 64)
+                with self.assertRaisesRegex(ValueError, "SHA-256 mismatch"):
+                    check(url, SHA, "1.2.3", reports=True)
+                write_run(pass_id, "PASS")
+                (root / "reports/index.html").write_text('<script src="app.js"></script>')
+                with self.assertRaisesRegex(ValueError, "stylesheet"):
+                    check(url, SHA, "1.2.3", reports=True)
+                (root / "reports/index.html").write_text(
+                    '<link rel="stylesheet" href="style.css"><script src="app.js"></script>'
+                )
                 current_publication = publication.read_bytes()
                 archived_publication = json.dumps(
                     {
