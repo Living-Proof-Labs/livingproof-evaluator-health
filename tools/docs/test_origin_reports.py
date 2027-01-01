@@ -23,6 +23,7 @@ def _seed_run(
     commit: str = "a" * 40,
     evaluators: list[dict] | None = None,
     with_video: bool = True,
+    scenario_id: str | None = None,
 ) -> None:
     run_dir = reports_dir / "runs" / run_id
     _write_json(
@@ -51,6 +52,15 @@ def _seed_run(
             "verdict": health_verdict,
             "revision": 1,
             "trial": {"name": f"trial-{health_verdict.lower()}"},
+            "scenario": {
+                "id": scenario_id
+                or (
+                    "walk-hallway-doorway-90cm"
+                    if health_verdict == "PASS"
+                    else "walk-hallway-watertight-doorway"
+                ),
+                "version": "0.1.0",
+            },
             "provenance": {"commit": commit},
             "evaluators": evaluators,
             "artifacts": artifacts,
@@ -134,6 +144,22 @@ class OriginReportsTest(unittest.TestCase):
         _seed_run(self.reports, self.fail_id, health_verdict="FAIL")
         with self.assertRaises(SystemExit):
             finalize(self.reports, health_version="2.3.31", release_commit="a" * 40)
+
+    def test_rejects_swapped_scenario_verdicts(self) -> None:
+        _seed_run(
+            self.reports,
+            self.pass_id,
+            health_verdict="FAIL",
+            scenario_id="walk-hallway-doorway-90cm",
+        )
+        _seed_run(
+            self.reports,
+            self.fail_id,
+            health_verdict="PASS",
+            scenario_id="walk-hallway-watertight-doorway",
+        )
+        with self.assertRaisesRegex(SystemExit, "graded FAIL, expected PASS"):
+            finalize(self.reports, health_version="2.3.31")
 
     def test_rejects_missing_fail_run(self) -> None:
         _seed_run(self.reports, self.pass_id, health_verdict="PASS")

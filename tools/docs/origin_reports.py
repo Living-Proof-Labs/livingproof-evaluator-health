@@ -16,6 +16,10 @@ LEGACY = ROOT / "reports" / "legacy"
 HEALTH_ID = "livingproof-health"
 ALLOWED_EVALUATORS = {HEALTH_ID, "livingproof-run-integrity", "livingproof-scenario"}
 FORBIDDEN_EVALUATORS = {"ai-agent"}
+EXPECTED_SCENARIOS = {
+    ("walk-hallway-doorway-90cm", "0.1.0"): "PASS",
+    ("walk-hallway-watertight-doorway", "0.1.0"): "FAIL",
+}
 
 
 def _read_json(path: Path) -> dict:
@@ -43,7 +47,7 @@ def finalize(
         raise SystemExit("Assembled report index lists no runs")
 
     records: list[dict] = []
-    verdicts: set[str] = set()
+    seen_scenarios: set[tuple[str, str]] = set()
     detected_health_version = semantic_package_version(health_version) if health_version else ""
 
     for entry in run_entries:
@@ -107,7 +111,16 @@ def finalize(
         if not videos or not all((run_dir / rel).is_file() for rel in videos):
             raise SystemExit(f"Run {run_id} is missing recorded video replay media")
 
-        verdicts.add(verdict)
+        scenario = manifest.get("scenario", {})
+        scenario_ref = (scenario.get("id"), scenario.get("version"))
+        expected = EXPECTED_SCENARIOS.get(scenario_ref)
+        if expected is None or scenario_ref in seen_scenarios:
+            raise SystemExit(f"Run {run_id} has unexpected or duplicate scenario {scenario_ref!r}")
+        if verdict != expected:
+            raise SystemExit(
+                f"Run {run_id} scenario {scenario_ref!r} graded {verdict}, expected {expected}"
+            )
+        seen_scenarios.add(scenario_ref)
         records.append(
             {
                 "id": run_id,
@@ -121,9 +134,9 @@ def finalize(
             }
         )
 
-    if not {"PASS", "FAIL"} <= verdicts:
+    if seen_scenarios != set(EXPECTED_SCENARIOS):
         raise SystemExit(
-            f"Origin reports must include both PASS and FAIL Health verdicts, got {verdicts}"
+            f"Origin reports missing scenarios: {set(EXPECTED_SCENARIOS) - seen_scenarios}"
         )
 
     legacy_target = reports_dir / "unitree-g1"
