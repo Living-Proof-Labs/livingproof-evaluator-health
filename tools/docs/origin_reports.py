@@ -301,7 +301,7 @@ def finalize(
         )
 
     legacy_target = reports_dir / "unitree-g1"
-    if legacy_target.exists():
+    if legacy_target.exists() or legacy_target.is_symlink():
         raise SystemExit("Assembled report already contains the archived route")
     shutil.copytree(LEGACY / "unitree-g1", legacy_target)
 

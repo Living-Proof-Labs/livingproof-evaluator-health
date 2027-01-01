@@ -363,10 +363,6 @@ jobs:
               raise SystemExit('Missing published stable GitHub Release')
           print('Verified published release', tag, commit)
           PYCODE
-          if [[ -n "${RECOVERY_CUTOFF:-}" ]]; then
-            [[ "$RECOVERY_CUTOFF" =~ ^[0-9]+$ ]]
-            test "$(date -u +%s)" -lt "$RECOVERY_CUTOFF"
-          fi
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           ref: ${{ needs.release.outputs.commit }}
@@ -529,10 +525,6 @@ jobs:
               raise SystemExit('Missing published stable GitHub Release')
           print('Verified published release', tag, commit)
           PYCODE
-          if [[ -n "${RECOVERY_CUTOFF:-}" ]]; then
-            [[ "$RECOVERY_CUTOFF" =~ ^[0-9]+$ ]]
-            test "$(date -u +%s)" -lt "$RECOVERY_CUTOFF"
-          fi
       - name: Download release Pages artifact
         uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
         with:

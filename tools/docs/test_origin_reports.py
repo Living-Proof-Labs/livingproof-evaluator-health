@@ -3,6 +3,7 @@
 
 import hashlib
 import json
+import stat
 import tempfile
 import unittest
 from pathlib import Path
@@ -355,12 +356,24 @@ class OriginReportsTest(unittest.TestCase):
             if name.startswith("unitree-g1/")
         }
         self.assertEqual(len(expected), 21)
-        legacy_root = Path(__file__).resolve().parents[2] / "reports" / "legacy"
+        reports_parent = Path(__file__).resolve().parents[2] / "reports"
+        self.assertTrue(reports_parent.is_dir() and not reports_parent.is_symlink())
+        legacy_root = reports_parent / "legacy"
         self.assertTrue(legacy_root.is_dir() and not legacy_root.is_symlink())
         actual = {}
         for path in legacy_root.rglob("*"):
-            self.assertFalse(path.is_symlink(), f"Unexpected symlink: {path}")
-            if path.is_file():
+            mode = path.lstat().st_mode
+            self.assertFalse(stat.S_ISLNK(mode), f"Unexpected symlink: {path}")
+            if stat.S_ISREG(mode):
                 rel = path.relative_to(legacy_root).as_posix()
                 actual[rel] = hashlib.sha256(path.read_bytes()).hexdigest()
+            elif not stat.S_ISDIR(mode):
+                self.fail(f"Unexpected non-regular, non-directory entry: {path}")
         self.assertEqual(actual, expected)
+
+    def test_rejects_broken_symlink_at_legacy_target(self) -> None:
+        _seed_run(self.reports, self.pass_id, health_verdict="PASS")
+        _seed_run(self.reports, self.fail_id, health_verdict="FAIL")
+        (self.reports / "unitree-g1").symlink_to(self.reports / "missing-target")
+        with self.assertRaisesRegex(SystemExit, "already contains the archived route"):
+            finalize(self.reports, health_version="2.3.31", release_commit="a" * 40)

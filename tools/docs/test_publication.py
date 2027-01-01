@@ -93,6 +93,8 @@ class PublicationTest(unittest.TestCase):
 
     def test_release_guard(self):
         workflow = yaml.load(Path(".github/workflows/docs.yml").read_text(), Loader=yaml.BaseLoader)
+        for job_name in ("production", "deploy"):
+            self.assertNotIn("RECOVERY_CUTOFF", workflow["jobs"][job_name]["steps"][0]["run"])
         guard = workflow["jobs"]["deploy"]["steps"][0]
         self.assertEqual(guard["env"]["GH_TOKEN"], "${{ github.token }}")
         release = {
