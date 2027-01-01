@@ -28,7 +28,22 @@ _SEMVER = re.compile(
     r"^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)"
     r"(?:-[0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*)?(?:\+[0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*)?$"
 )
-_PEP440_DEV = re.compile(r"^(0|[1-9]\d*)\.(0|[1-9]\d*)(?:\.(0|[1-9]\d*))?\.dev(0|[1-9]\d*)$")
+_PEP440_DEV = re.compile(
+    r"^(0|[1-9]\d*)\.(0|[1-9]\d*)(?:\.(0|[1-9]\d*))?\.dev(0|[1-9]\d*)"
+    r"(?:\+([0-9A-Za-z]+(?:[._-][0-9A-Za-z]+)*))?$"
+)
+
+
+def semantic_package_version(raw: str) -> str:
+    """Represent an installed package version in the evaluator SemVer contract."""
+    if _SEMVER.fullmatch(raw):
+        return raw
+    match = _PEP440_DEV.fullmatch(raw)
+    if match:
+        major, minor, patch, dev, local = match.groups()
+        suffix = "+" + re.sub(r"[._-]", ".", local) if local else ""
+        return f"{major}.{minor}.{patch or '0'}-dev.{dev}{suffix}"
+    raise ValueError(f"Unsupported evaluator package version: {raw!r}")
 
 
 def package_version() -> str:
@@ -36,10 +51,4 @@ def package_version() -> str:
         raw = version(PACKAGE)
     except PackageNotFoundError:
         raw = "0.1.dev0"
-    if _SEMVER.fullmatch(raw):
-        return raw
-    match = _PEP440_DEV.fullmatch(raw)
-    if match:
-        major, minor, patch, dev = match.groups()
-        return f"{major}.{minor}.{patch or '0'}-dev.{dev}"
-    return "0.1.0"
+    return semantic_package_version(raw)

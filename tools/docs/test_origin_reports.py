@@ -87,6 +87,33 @@ class OriginReportsTest(unittest.TestCase):
         self.assertTrue((self.reports / "publication.json").is_file())
         self.assertTrue((self.reports / "unitree-g1").is_dir())
 
+    def test_candidate_package_version_requires_exact_semver_identity(self) -> None:
+        raw = "2.3.33.dev1510+gha.53075477449.1"
+        semver = "2.3.33-dev.1510+gha.53075477449.1"
+        _seed_run(self.reports, self.pass_id, health_verdict="PASS", health_version=semver)
+        _seed_run(self.reports, self.fail_id, health_verdict="FAIL", health_version=semver)
+        with self.assertRaises(SystemExit):
+            finalize(self.reports, health_version="2.3.33.dev1510+gha.53075477449.2")
+        pub = finalize(self.reports, health_version=raw, release_commit="a" * 40)
+        self.assertEqual(pub["health_version"], semver)
+
+    def test_candidate_result_must_match_manifest_version(self) -> None:
+        _seed_run(self.reports, self.pass_id, health_verdict="PASS")
+        _seed_run(self.reports, self.fail_id, health_verdict="FAIL")
+        path = (
+            self.reports
+            / "runs"
+            / self.pass_id
+            / "evaluators"
+            / "livingproof-health"
+            / "result.json"
+        )
+        result = json.loads(path.read_text())
+        result["evaluator"]["version"] = "0.1.0"
+        _write_json(path, result)
+        with self.assertRaises(SystemExit):
+            finalize(self.reports, health_version="2.3.31")
+
     def test_rejects_downstream_ai_or_human_evaluators(self) -> None:
         _seed_run(
             self.reports,

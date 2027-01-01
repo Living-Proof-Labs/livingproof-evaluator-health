@@ -9,6 +9,8 @@ import os
 import shutil
 from pathlib import Path
 
+from livingproof_evaluator_health.identity import semantic_package_version
+
 ROOT = Path(__file__).resolve().parents[2]
 LEGACY = ROOT / "reports" / "legacy"
 HEALTH_ID = "livingproof-health"
@@ -42,7 +44,7 @@ def finalize(
 
     records: list[dict] = []
     verdicts: set[str] = set()
-    detected_health_version = health_version
+    detected_health_version = semantic_package_version(health_version) if health_version else ""
 
     for entry in run_entries:
         run_id = entry.get("id", "")
@@ -89,6 +91,8 @@ def finalize(
         if not health_result_path.is_file():
             raise SystemExit(f"Run {run_id} is missing {health_result_path}")
         health_result = _read_json(health_result_path)
+        if health_result.get("evaluator", {}).get("version") != recorded_version:
+            raise SystemExit(f"Run {run_id} result version disagrees with manifest")
         verdict = health_entry.get("verdict")
         if verdict not in {"PASS", "FAIL", "INCONCLUSIVE"}:
             raise SystemExit(f"Run {run_id} has invalid Health verdict {verdict!r}")

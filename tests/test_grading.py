@@ -1271,7 +1271,9 @@ def test_metrics_non_foot_contacts_align_with_walkable_and_robot_foot_rules():
     assert _is_non_foot_contact("left_shin", "floor", world_surfaces=ws, robot="g1") is True
     assert _is_non_foot_contact("left_shin", "landing-top", world_surfaces=ws, robot="g1") is True
     assert _is_non_foot_contact("left_shin", "floor_obstacle") is True
-    assert _is_non_foot_contact("toe-rail", "left_foot") is True
+    assert _is_non_foot_contact("toe-rail", "left_foot") is False
+    assert _is_non_foot_contact("hand_rail", "left_foot", robot="custom") is False
+    assert _is_non_foot_contact("", "coaming", world_surfaces=ws, robot="t1") is False
 
     # Non-string geom names are skipped instead of coerced to "None".
     trial_doc = {
@@ -1300,3 +1302,213 @@ def test_metrics_non_foot_contacts_align_with_walkable_and_robot_foot_rules():
     )
     by_id = {m["id"]: m for m in report["metrics"]}
     assert by_id["non_foot_contacts"]["value"] == 0
+
+
+def test_real_doorway_fixtures_exclude_foot_and_unnamed_contacts_from_metrics(tmp_path):
+    for name, excluded in (
+        ("go1-gazebo-watertight-doorway", ("FR/coaming", "FL/coaming")),
+        ("t1-gazebo-watertight-doorway", ("coaming/right_foot_1", "coaming/right_foot_2")),
+        ("t1-mujoco-watertight-doorway", ("coaming/unnamed",)),
+    ):
+        _result, health = evaluate_fixture(tmp_path / name, name)
+        by_id = {m["id"]: m for m in health["trials"][0]["metrics"]}
+        note = by_id["non_foot_contacts"]["note"]
+        for pair in excluded:
+            assert pair not in note, (name, pair, note)
+
+
+def test_unknown_robot_obstacle_body_token_and_digit_plural_tokens():
+    from livingproof_evaluator_health.grading import (
+        _classify_contact,
+        _classify_surface,
+        _normalize_digest,
+        grade_trial,
+        is_foot,
+    )
+
+    def snap(contacts):
+        return {
+            "time_ns": "0",
+            "items": {
+                "base_pose": {"position": {"z": 0.74}, "orientation": [1.0, 0.0, 0.0, 0.0]},
+                "contacts": contacts,
+            },
+        }
+
+    report = {"trial": {"index": 1}, "threshold": {"value_m": 0.5}}
+    # Unknown robot: obstacle tokens overlapping robot body words must not flip the surface.
+    assert _classify_contact("hand_rail", "left_foot", "custom", None) == (
+        "left_foot",
+        "hand_rail",
+        "unknown",
+    )
+    assert (
+        grade_trial(report, [snap([{"geom_a": "hand_rail", "geom_b": "left_foot"}])], "custom")[
+            "verdict"
+        ]
+        == "PASS"
+    )
+    # Digit-suffixed and plural obstacle tokens on walkable prefixes / unknown-robot feet.
+    assert _classify_surface("ramp-wall2", None) == "prefix-obstacle"
+    assert _classify_surface("floor_obstacle1", None) == "prefix-obstacle"
+    assert _classify_surface("floor_obstacles", None) == "prefix-obstacle"
+    assert _classify_surface("stair-rail2", None) == "prefix-obstacle"
+    assert is_foot("toe-rail1", "custom") is False
+    assert is_foot("foot-guard2", "custom") is False
+    assert is_foot("toe_rails", "custom") is False
+    # Space- and slash-separated robot names normalize cleanly for Gazebo foot links.
+    assert is_foot("FL_geom_0", "unitree go1") is True
+    assert is_foot("left_ankle_roll_link_geom_0", "unitree g1") is True
+    assert is_foot("left_foot_link_geom_0", "booster t1") is True
+    assert is_foot("left_ankle_roll_link_geom_0", "unitree/g1") is True
+    assert is_foot("FL_geom_0", "t10") is False
+    # Uppercase prefix / leading whitespace normalized before prefix stripping.
+    hex_digest = "a" * 64
+    assert _normalize_digest(f"  SHA256:{hex_digest}  ", "test") == hex_digest
+    assert _normalize_digest(f"sha256: {hex_digest}", "test") == hex_digest
+
+
+def test_ramp_industrial_metadata_classifies_go1_gazebo_contacts():
+    from livingproof_evaluator_health.grading import grade_trial, world_surfaces_from_document
+
+    ws = world_surfaces_from_document(
+        {
+            "id": "ramp-industrial",
+            "version": "0.1.0",
+            "geometry": [
+                {"name": "floor", "type": "box", "role": "floor"},
+                {"name": "wall-left", "type": "box", "role": "wall"},
+                {"name": "wall-right", "type": "box", "role": "wall"},
+                {"name": "ramp-industrial", "type": "box", "role": "ramp"},
+                {"name": "landing-top", "type": "box", "role": "step"},
+            ],
+        }
+    )
+    report = {"trial": {"index": 1}, "threshold": {"value_m": 0.25}}
+
+    def snap(contacts):
+        return {
+            "time_ns": "0",
+            "items": {
+                "base_pose": {"position": {"z": 0.35}, "orientation": [1.0, 0.0, 0.0, 0.0]},
+                "contacts": contacts,
+            },
+        }
+
+    walkable_run = grade_trial(
+        report,
+        [
+            snap(
+                [
+                    {"geom_a": "FL", "geom_b": "ramp-industrial"},
+                    {"geom_a": "FL_geom_0", "geom_b": "landing-top"},
+                    {"geom_a": "FL_calf_geom_0", "geom_b": "landing-top"},
+                ]
+            )
+        ],
+        "go1",
+        world_surfaces=ws,
+    )
+    assert walkable_run["verdict"] == "PASS"
+    assert [a["body"] for a in walkable_run["attention"]] == ["FL_calf_geom_0"]
+    assert walkable_run["attention"][0]["classification"] == "declared-walkable"
+
+    wall_run = grade_trial(
+        report,
+        [snap([{"geom_a": "FL_hip_geom_1", "geom_b": "wall-left"}])],
+        "go1",
+        world_surfaces=ws,
+    )
+    assert wall_run["verdict"] == "FAIL"
+    assert wall_run["failures"][0]["surface"] == "wall-left"
+    assert wall_run["failures"][0]["classification"] == "declared-obstacle"
+
+
+def test_metrics_stream_fallback_priority_matches_grading():
+    from livingproof_health.snapshots import Replay, snapshot_from_wire
+
+    from livingproof_evaluator_health.metrics import compute_trial_health
+
+    trial_doc = {
+        "observations": [
+            {
+                "tick": 0,
+                "time_s": 0.0,
+                "values": {
+                    "base_pose": {"position": [0.0, 0.0, 0.72], "quaternion": [1.0, 0.0, 0.0, 0.0]},
+                },
+            }
+        ]
+    }
+    rob_snap = snapshot_from_wire(
+        {
+            "time_ns": "0",
+            "source": {"topic": "/robot/observation"},
+            "items": {
+                "base_pose": {"position": {"z": 0.65}, "orientation": [1.0, 0.0, 0.0, 0.0]},
+            },
+        }
+    )
+    # Empty sim_replay falls back to trial_doc when no robot replay is present.
+    empty_sim = compute_trial_health(
+        manifest={"trial": {"index": 1, "name": "g1-empty-sim"}, "threshold": {"value_m": 0.5}},
+        trial_index=1,
+        trial_name="g1-empty-sim",
+        observation_sha256="0" * 64,
+        sim_replay=Replay([]),
+        trial_doc=trial_doc,
+    )
+    assert empty_sim["source"]["stream"] == "trial.json"
+    # Non-empty robot replay takes precedence over trial_doc (matching _replay_samples).
+    rob_over_trial = compute_trial_health(
+        manifest={"trial": {"index": 1, "name": "g1-rob"}, "threshold": {"value_m": 0.5}},
+        trial_index=1,
+        trial_name="g1-rob",
+        observation_sha256="0" * 64,
+        rob_replay=Replay([rob_snap]),
+        trial_doc=trial_doc,
+    )
+    assert rob_over_trial["source"]["kind"] == "robot"
+    assert rob_over_trial["source"]["stream"] == "/robot/observation"
+    by_id = {m["id"]: m for m in rob_over_trial["metrics"]}
+    assert by_id["min_base_height"]["value"] == 0.65
+
+
+def test_legacy_multitrial_grade_uses_per_trial_verified_snapshots():
+    from livingproof_evaluator_health.advisory import _grade
+
+    class _FakeContext:
+        evidence = Path(".")
+        media = None
+        manifest = (
+            {
+                "format": "livingproof-hallway-evidence/2.0.0",
+                "trials": {"results": [{"index": 1}, {"index": 2}]},
+            },
+            "0" * 64,
+        )
+
+    def snap(z):
+        return {
+            "time_ns": "0",
+            "items": {
+                "base_pose": {"position": {"z": z}, "orientation": [1.0, 0.0, 0.0, 0.0]},
+                "contacts": [],
+            },
+        }
+
+    reports = [
+        {
+            "trial": {"index": 1, "name": "g1-trial-1"},
+            "threshold": {"value_m": 0.5},
+            "simulator": {"snapshots": [snap(0.74)]},
+        },
+        {
+            "trial": {"index": 2, "name": "g1-trial-2"},
+            "threshold": {"value_m": 0.5},
+            "simulator": {"snapshots": [snap(0.20)]},
+        },
+    ]
+    grading = _grade(_FakeContext(), reports, {"trials": []}, False, world_surfaces=None)
+    assert [t["verdict"] for t in grading["trials"]] == ["PASS", "FAIL"]
+    assert grading["verdict"] == "FAIL"

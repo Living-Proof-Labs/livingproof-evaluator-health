@@ -16,7 +16,7 @@ on:
 permissions:
   contents: read
 env:
-  RUNTIME_IMAGE: ghcr.io/living-proof-labs/livingproof:17.9.28@sha256:4fb98f4c243b6d451a7cdf7c58b0a07762a1666104e1d3df964ba6b0a449e83d
+  RUNTIME_IMAGE: ghcr.io/living-proof-labs/livingproof:17.9.38@sha256:aa55fafd0a217513e0d0e2b043611c279a13d8b15f6c41deebf5c7069b00e36d
 concurrency:
   group: docs-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: false
@@ -25,7 +25,7 @@ jobs:
     if: github.event_name == 'pull_request' && github.event.action != 'closed' && github.base_ref == 'main'
     permissions:
       contents: read
-    uses: Living-Proof-Labs/release-action/.github/workflows/semantic-release-candidate.yml@29fb98554a4b46234da72b0cca2cd95cc6df4390 # v1.5.32
+    uses: Living-Proof-Labs/release-action/.github/workflows/semantic-release-candidate.yml@3133d9c15a53ccbd7d1654a171883ff15d9fea18 # v1.5.36
   build:
     name: Documentation verification
     needs: candidate
@@ -67,7 +67,7 @@ jobs:
       - run: bash tools/tooling task -t Taskfile.runtime.yml verify
       - run: bash tools/tooling task -t Taskfile.runtime.yml docs:test
       - name: Stage shared docs theme
-        uses: Living-Proof-Labs/living-proof-labs.github.io@05bf8df31bf9a999aa0a72944fe9f7c33650cf68 # v2.9.8
+        uses: Living-Proof-Labs/living-proof-labs.github.io@804a7e16ac458d5003abd7231dd1b29f16463624 # v2.14.0
         with:
           destination: artifacts/docs-brand.css
       - run: >-
@@ -126,7 +126,7 @@ jobs:
         with:
           source: ${{ runner.temp }}/health-results
           artifact-name: health-origin-results-candidate-${{ github.run_id }}-${{ github.run_attempt }}
-          retention-days: 14
+          retention-days: 1
       - name: Assemble origin Health reports
         uses: Living-Proof-Labs/report-action@10d18ce64b24ab76542a3ca64db9d0eaac82f75d # v1.10.19
         with:
@@ -137,7 +137,9 @@ jobs:
       - name: Validate origin Health reports and attach archived G1 report
         env:
           RELEASE_COMMIT: ${{ github.event.pull_request.head.sha || github.sha }}
-        run: python3 tools/docs/origin_reports.py artifacts/site/reports
+        run: >-
+          bash tools/tooling -e HEALTH_VERSION -e RELEASE_TAG -e RELEASE_COMMIT -e RUNTIME_IMAGE
+          uv run --locked --no-sync --no-python-downloads python tools/docs/origin_reports.py artifacts/site/reports
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         id: preview
         with:
@@ -193,7 +195,7 @@ jobs:
     if: ${{ !cancelled() && needs.release-ready.result == 'success' && github.event_name == 'workflow_run' && github.ref == 'refs/heads/main' && github.ref_protected }}
     permissions:
       contents: write
-    uses: Living-Proof-Labs/release-action/.github/workflows/semantic-release.yml@29fb98554a4b46234da72b0cca2cd95cc6df4390 # v1.5.32
+    uses: Living-Proof-Labs/release-action/.github/workflows/semantic-release.yml@3133d9c15a53ccbd7d1654a171883ff15d9fea18 # v1.5.36
     with:
       draft-release: true
   package:
@@ -264,7 +266,7 @@ jobs:
         working-directory: dist
         run: sha256sum --check --strict SHA256SUMS
       - name: Publish the immutable release and verify anonymous downloads
-        uses: Living-Proof-Labs/collaboration-guidelines/.github/actions/publish-draft-release@e84ec0c0542cbb7519607ec4d3dcd440697f3cfe # v10.0.64
+        uses: Living-Proof-Labs/collaboration-guidelines/.github/actions/publish-draft-release@eb13df8d6638d9bcdb81c3514c8cef55da1e0500 # v10.0.67
         with:
           tag: ${{ needs.release.outputs.git-tag }}
           asset-policy: strict
@@ -297,7 +299,7 @@ jobs:
       group: queue-pypi-${{ needs.release.outputs.git-tag }}
       cancel-in-progress: false
     steps:
-      - uses: Living-Proof-Labs/pypi-action/.github/actions/dispatch-pypi@d1061e88d40f49e0b0aef8b02c726ea6b08dc767 # v1.4.10
+      - uses: Living-Proof-Labs/pypi-action/.github/actions/dispatch-pypi@d3254ba995c77f2e0a1729170e87933ac422144e # v1.4.14
         with:
           tag: ${{ needs.release.outputs.git-tag }}
           source-sha: ${{ needs.release.outputs.commit }}
@@ -377,7 +379,7 @@ jobs:
           test "$(bash tools/tooling uv run --locked --no-sync --no-python-downloads python -m livingproof_evaluator_health --version)" = "livingproof-evaluator-health $RELEASE_VERSION"
           bash tools/tooling uv run --locked --no-sync --no-python-downloads python -m livingproof_evaluator_health --help
       - name: Stage shared docs theme
-        uses: Living-Proof-Labs/living-proof-labs.github.io@05bf8df31bf9a999aa0a72944fe9f7c33650cf68 # v2.9.8
+        uses: Living-Proof-Labs/living-proof-labs.github.io@804a7e16ac458d5003abd7231dd1b29f16463624 # v2.14.0
         with:
           destination: artifacts/docs-brand.css
       - run: >-
@@ -434,7 +436,7 @@ jobs:
         with:
           source: ${{ runner.temp }}/health-results
           artifact-name: health-origin-results-release-${{ github.run_id }}-${{ github.run_attempt }}
-          retention-days: 30
+          retention-days: 1
       - name: Assemble origin Health reports
         uses: Living-Proof-Labs/report-action@10d18ce64b24ab76542a3ca64db9d0eaac82f75d # v1.10.19
         with:
@@ -445,7 +447,9 @@ jobs:
       - name: Validate origin Health reports and attach archived G1 report
         env:
           HEALTH_VERSION: ${{ needs.release.outputs.version }}
-        run: python3 tools/docs/origin_reports.py artifacts/site/reports
+        run: >-
+          bash tools/tooling -e HEALTH_VERSION -e RELEASE_TAG -e RELEASE_COMMIT -e RUNTIME_IMAGE
+          uv run --locked --no-sync --no-python-downloads python tools/docs/origin_reports.py artifacts/site/reports
       - uses: actions/upload-pages-artifact@56afc609e74202658d3ffba0e8f6dda462b719fa # v3.0.1
         with:
           name: github-pages-${{ github.run_attempt }}
@@ -541,14 +545,14 @@ jobs:
           tar -xf "${{ runner.temp }}/release-site/artifact.tar" -C "${{ runner.temp }}/release-manual"
           test -f "${{ runner.temp }}/release-manual/index.html"
       - name: Assemble open PR previews
-        uses: Living-Proof-Labs/living-proof-labs.github.io/.github/actions/publish-pr-previews@05bf8df31bf9a999aa0a72944fe9f7c33650cf68 # v2.9.8
+        uses: Living-Proof-Labs/living-proof-labs.github.io/.github/actions/publish-pr-previews@804a7e16ac458d5003abd7231dd1b29f16463624 # v2.14.0
         with:
           main-dir: ${{ runner.temp }}/release-manual
           preview-workflow: docs.yml
           output-dir: ${{ runner.temp }}/combined-site
           artifact-name: github-pages-previews-${{ github.run_attempt }}
       - id: deployment
-        uses: Living-Proof-Labs/living-proof-labs.github.io/.github/actions/deploy-pages@05bf8df31bf9a999aa0a72944fe9f7c33650cf68 # v2.9.8
+        uses: Living-Proof-Labs/living-proof-labs.github.io/.github/actions/deploy-pages@804a7e16ac458d5003abd7231dd1b29f16463624 # v2.14.0
         with:
           artifact_name: github-pages-previews-${{ github.run_attempt }}
   smoke:

@@ -161,18 +161,16 @@ def _is_non_foot_contact(
     world_surfaces: Any = None,
     robot: str | None = None,
 ) -> bool:
-    """Return True if either geom is a named non-foot robot body part."""
-    a = geom_a.strip()
-    b = geom_b.strip()
-    for geom in (a, b):
-        if not geom:
-            continue
-        if _is_floor_geom(geom, world_surfaces=world_surfaces):
-            continue
-        if _is_foot_geom(geom, robot=robot):
-            continue
-        return True
-    return False
+    """Return True if the contact involves a named non-foot robot body part."""
+    from .grading import _classify_contact, is_foot
+
+    classified = _classify_contact(geom_a.strip(), geom_b.strip(), robot, world_surfaces)
+    if classified is None:
+        return False
+    body, _surface, _kind = classified
+    if not body:
+        return False
+    return not is_foot(body, robot)
 
 
 def _upright_cosine_from_quat(quat: Any) -> float | None:
@@ -455,14 +453,9 @@ def compute_trial_health(
     if sim_replay is not None:
         sim_snaps = [snapshot_to_wire(s) for s in sim_replay]
         sim_avail = summarize_availability(sim_replay)
-        topics = sim_avail.get("topics") or []
-        primary_stream = topics[0] if topics else "/sim/observation"
-        primary_kind = "simulator"
-    elif trial_doc is not None:
-        sim_snaps = _snapshots_from_trial_json(trial_doc)
         if sim_snaps:
-            sim_avail = _availability_from_wire(sim_snaps, "simulator", "trial.json")
-            primary_stream = "trial.json"
+            topics = sim_avail.get("topics") or []
+            primary_stream = topics[0] if topics else "/sim/observation"
             primary_kind = "simulator"
 
     if rob_replay is not None:
@@ -472,6 +465,13 @@ def compute_trial_health(
             topics = rob_avail.get("topics") or []
             primary_stream = topics[0] if topics else "/robot/observation"
             primary_kind = "robot"
+
+    if not sim_snaps and not rob_snaps and trial_doc is not None:
+        sim_snaps = _snapshots_from_trial_json(trial_doc)
+        if sim_snaps:
+            sim_avail = _availability_from_wire(sim_snaps, "simulator", "trial.json")
+            primary_stream = "trial.json"
+            primary_kind = "simulator"
 
     source_label = (
         f"{'Simulator' if primary_kind == 'simulator' else 'Robot'} "

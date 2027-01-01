@@ -423,23 +423,22 @@ def _grade(context, reports, dynamic, disabled, *, world_surfaces=_UNSET):
     manifest, _ = context.manifest
     if world_surfaces is _UNSET:
         world_surfaces = load_world_surfaces(context.evidence, manifest, context=context)
+    is_single = is_single_trial_manifest(manifest)
     trial_doc = None
-    if is_single_trial_manifest(manifest):
+    wire = []
+    if is_single:
         try:
             trial_entry = manifest.get("trial") or {}
             trial_doc = json.loads(child(context.evidence, trial_entry.get("path")).read_bytes())
         except (OSError, ValueError, TypeError):
             trial_doc = None
-    try:
-        samples, _origin, _cites, _reason = _replay_samples(
-            context.evidence, context.media, trial_doc, disabled
-        )
-    except Exception:  # noqa: BLE001 - unreadable samples are missing posture, not health
-        samples = []
-    wire = []
-    for sample in samples:
-        if isinstance(sample, dict):
-            wire.append(sample)
+        try:
+            samples, _origin, _cites, _reason = _replay_samples(
+                context.evidence, context.media, trial_doc, disabled
+            )
+        except Exception:  # noqa: BLE001 - unreadable samples are missing posture, not health
+            samples = []
+        wire = [sample for sample in samples if isinstance(sample, dict)]
     graded = []
     dyn_trials = (dynamic or {}).get("trials") or []
     for offset, report in enumerate(reports):
@@ -452,7 +451,16 @@ def _grade(context, reports, dynamic, disabled, *, world_surfaces=_UNSET):
                 robot = run_context(context.evidence, manifest, trial.get("name")).get("robot")
             except Exception:  # noqa: BLE001
                 robot = None
-        graded.append(grade_trial(report, wire, robot, world_surfaces=world_surfaces))
+        if is_single:
+            trial_wire = wire
+        else:
+            sim_snaps = (report.get("simulator") or {}).get("snapshots")
+            trial_wire = (
+                [sample for sample in sim_snaps if isinstance(sample, dict)]
+                if isinstance(sim_snaps, list)
+                else []
+            )
+        graded.append(grade_trial(report, trial_wire, robot, world_surfaces=world_surfaces))
     return {
         "format": "livingproof-evaluator-health-grading/1",
         "policy": POLICY,
