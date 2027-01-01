@@ -122,7 +122,7 @@ jobs:
           commit: ${{ github.event.pull_request.head.sha || github.sha }}
       - name: Stage and upload origin Results
         id: results
-        uses: Living-Proof-Labs/livingproof-results-github-actions@a9ce24f5ecc2ee7902aaf9cc8b2f444235ecd23b # v4.8.18
+        uses: Living-Proof-Labs/livingproof-results-github-actions@878794caacbdb861f4720c16455a4a349e17c54f # v4.9.0
         with:
           source: ${{ runner.temp }}/health-results
           artifact-name: health-origin-results-candidate-${{ github.run_id }}-${{ github.run_attempt }}
@@ -432,7 +432,7 @@ jobs:
           commit: ${{ needs.release.outputs.commit }}
       - name: Stage and upload origin Results
         id: results
-        uses: Living-Proof-Labs/livingproof-results-github-actions@a9ce24f5ecc2ee7902aaf9cc8b2f444235ecd23b # v4.8.18
+        uses: Living-Proof-Labs/livingproof-results-github-actions@878794caacbdb861f4720c16455a4a349e17c54f # v4.9.0
         with:
           source: ${{ runner.temp }}/health-results
           artifact-name: health-origin-results-release-${{ github.run_id }}-${{ github.run_attempt }}
