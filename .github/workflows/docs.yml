@@ -25,7 +25,7 @@ jobs:
     if: github.event_name == 'pull_request' && github.event.action != 'closed' && github.base_ref == 'main'
     permissions:
       contents: read
-    uses: Living-Proof-Labs/release-action/.github/workflows/semantic-release-candidate.yml@3133d9c15a53ccbd7d1654a171883ff15d9fea18 # v1.5.36
+    uses: Living-Proof-Labs/release-action/.github/workflows/semantic-release-candidate.yml@0d472e2ce9e2a7b56fa1d0c19a8e0526a12663a2 # v1.5.37
   build:
     name: Documentation verification
     needs: candidate
@@ -195,7 +195,7 @@ jobs:
     if: ${{ !cancelled() && needs.release-ready.result == 'success' && github.event_name == 'workflow_run' && github.ref == 'refs/heads/main' && github.ref_protected }}
     permissions:
       contents: write
-    uses: Living-Proof-Labs/release-action/.github/workflows/semantic-release.yml@3133d9c15a53ccbd7d1654a171883ff15d9fea18 # v1.5.36
+    uses: Living-Proof-Labs/release-action/.github/workflows/semantic-release.yml@0d472e2ce9e2a7b56fa1d0c19a8e0526a12663a2 # v1.5.37
     with:
       draft-release: true
   package:
