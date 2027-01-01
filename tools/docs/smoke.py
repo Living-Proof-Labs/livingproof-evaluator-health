@@ -242,7 +242,7 @@ def main():
     parser.add_argument("--url", required=True, help="Manual base URL, including repository path")
     parser.add_argument("--commit", required=True, help="Expected full source commit SHA")
     parser.add_argument("--version", help="Require the published stable release version")
-    parser.add_argument("--reports", action="store_true", help="Check the released consumer report")
+    parser.add_argument("--reports", action="store_true", help="Check the published origin reports")
     parser.add_argument("--attempts", type=int, default=1, help="Retry count for Pages propagation")
     args = parser.parse_args()
     if urlsplit(args.url).scheme not in {"http", "https"}:

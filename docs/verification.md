@@ -66,11 +66,12 @@ The post-deploy smoke checks the manual identity and that the published reports
 record the release and show a Health PASS and a Health FAIL.
 
 The archived v1.5.0 G1 report remains byte-for-byte at its original address under
-`reports/unitree-g1/`, checked against the preserved
-`tools/docs/legacy_health_history.json` receipt. The former manual
-**Retained Health manual** workflow and its legacy full-site recovery helpers have
-been retired; use the Documentation workflow for all manual and origin-report
-publications.
+`reports/unitree-g1/`: `docs:test` checks the preserved source subtree under
+`reports/legacy/unitree-g1/` against `tools/docs/legacy_health_history.json`
+before `tools/docs/origin_reports.py` copies it unchanged into the assembled
+report. The former manual **Retained Health manual** workflow and its legacy
+full-site recovery helpers have been retired; use the Documentation workflow for
+all manual and origin-report publications.
 
 The [live build identity](https://docs.livingprooflabs.com/livingproof-evaluator-health/build.json)
 identifies the deployed manual release. The reports
