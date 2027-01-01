@@ -228,17 +228,33 @@ class PublicationTest(unittest.TestCase):
                 webm_sha = hashlib.sha256(valid_webm).hexdigest()
 
                 def write_run(
-                    run_id, verdict, evaluators=None, video_bytes=valid_webm, video_sha=webm_sha
+                    run_id,
+                    verdict,
+                    evaluators=None,
+                    video_bytes=valid_webm,
+                    video_sha=webm_sha,
+                    video_name="video/trial.webm",
+                    image_version="17.9.38",
                 ):
                     health = root / f"reports/runs/{run_id}/evaluators/livingproof-health"
                     health.mkdir(parents=True, exist_ok=True)
                     (health / "result.json").write_text("{}")
                     integrity = root / f"reports/runs/{run_id}/evaluators/livingproof-run-integrity"
                     integrity.mkdir(parents=True, exist_ok=True)
-                    (integrity / "result.json").write_text("{}")
-                    video = root / f"reports/runs/{run_id}/video/trial.webm"
-                    video.parent.mkdir(parents=True, exist_ok=True)
-                    video.write_bytes(video_bytes)
+                    (integrity / "result.json").write_text(
+                        json.dumps(
+                            {
+                                "evaluator": {
+                                    "id": "livingproof-run-integrity",
+                                    "version": "3.2.7",
+                                }
+                            }
+                        )
+                    )
+                    if all(ch not in video_name for ch in "?#%\\") and ".." not in video_name:
+                        video = root / f"reports/runs/{run_id}/{video_name}"
+                        video.parent.mkdir(parents=True, exist_ok=True)
+                        video.write_bytes(video_bytes)
                     if evaluators is None:
                         evaluators = [
                             {
@@ -252,17 +268,16 @@ class PublicationTest(unittest.TestCase):
                                 "verdict": "PASS",
                             },
                         ]
+                    artifact = {"path": video_name, "role": "video"}
+                    if video_sha is not None:
+                        artifact["sha256"] = video_sha
                     (root / f"reports/runs/{run_id}/run.json").write_text(
                         json.dumps(
                             {
+                                "id": run_id,
+                                "provenance": {"image": {"version": image_version}},
                                 "evaluators": evaluators,
-                                "artifacts": [
-                                    {
-                                        "path": "video/trial.webm",
-                                        "role": "video",
-                                        "sha256": video_sha,
-                                    }
-                                ],
+                                "artifacts": [artifact],
                             }
                         )
                     )
@@ -271,8 +286,11 @@ class PublicationTest(unittest.TestCase):
                 write_run(fail_id, "FAIL")
                 detail = root / f"reports/runs/{fail_id}/evaluators/livingproof-health/result.json"
                 (root / "reports/index.html").write_text(
-                    '<link rel="stylesheet" href="style.css"><script src="app.js"></script>'
+                    '<link rel="stylesheet"><link rel="stylesheet" href="style.css">'
+                    '<script src="app.js"></script>'
                 )
+                (root / "reports/style.css").write_text("body {}")
+                (root / "reports/app.js").write_text("// app")
                 publication = root / "reports/publication.json"
                 valid_publication = {
                     "release_commit": SHA,
@@ -294,8 +312,30 @@ class PublicationTest(unittest.TestCase):
                 }
                 publication.write_text(json.dumps(valid_publication))
                 check(url, SHA, "1.2.3", reports=True)
-                publication.write_text(json.dumps({**valid_publication, "runtime_image": None}))
-                with self.assertRaisesRegex(ValueError, "runtime_image"):
+                for bad_field, bad_val in (
+                    ("runtime_image", None),
+                    ("runtime_image", "   "),
+                    ("runtime_image", 123),
+                    ("health_version", "   "),
+                ):
+                    publication.write_text(json.dumps({**valid_publication, bad_field: bad_val}))
+                    with self.assertRaisesRegex(ValueError, "health_version or runtime_image"):
+                        check(url, SHA, "1.2.3", reports=True)
+                publication.write_text(json.dumps({**valid_publication, "runs": [{"id": 123}]}))
+                with self.assertRaisesRegex(ValueError, "Unsafe report run id"):
+                    check(url, SHA, "1.2.3", reports=True)
+                publication.write_text(
+                    json.dumps(
+                        {
+                            **valid_publication,
+                            "runs": [
+                                valid_publication["runs"][0],
+                                valid_publication["runs"][0],
+                            ],
+                        }
+                    )
+                )
+                with self.assertRaisesRegex(ValueError, "Duplicate report run id"):
                     check(url, SHA, "1.2.3", reports=True)
                 bad_detail = json.loads(json.dumps(valid_publication))
                 bad_detail["runs"][0]["detail"] = "runs/other/index.html"
@@ -303,6 +343,12 @@ class PublicationTest(unittest.TestCase):
                 with self.assertRaisesRegex(ValueError, "detail link"):
                     check(url, SHA, "1.2.3", reports=True)
                 publication.write_text(json.dumps(valid_publication))
+                write_run(pass_id, "PASS", image_version="17.9.27")
+                with self.assertRaisesRegex(ValueError, "recorded image version"):
+                    check(url, SHA, "1.2.3", reports=True)
+                write_run(pass_id, "PASS", evaluators=["not-a-dict"])
+                with self.assertRaisesRegex(ValueError, "malformed evaluators"):
+                    check(url, SHA, "1.2.3", reports=True)
                 write_run(
                     pass_id,
                     "PASS",
@@ -329,6 +375,13 @@ class PublicationTest(unittest.TestCase):
                 write_run(pass_id, "PASS", video_sha="0" * 64)
                 with self.assertRaisesRegex(ValueError, "SHA-256 mismatch"):
                     check(url, SHA, "1.2.3", reports=True)
+                write_run(pass_id, "PASS", video_sha=None)
+                with self.assertRaisesRegex(ValueError, "SHA-256 mismatch"):
+                    check(url, SHA, "1.2.3", reports=True)
+                for bad_video in ("video/a#b.webm", "video/a?x=.webm", "video/%2e.webm"):
+                    write_run(pass_id, "PASS", video_name=bad_video)
+                    with self.assertRaisesRegex(ValueError, "unsafe video replay path"):
+                        check(url, SHA, "1.2.3", reports=True)
                 write_run(pass_id, "PASS")
                 (root / "reports/index.html").write_text('<script src="app.js"></script>')
                 with self.assertRaisesRegex(ValueError, "stylesheet"):
@@ -336,6 +389,10 @@ class PublicationTest(unittest.TestCase):
                 (root / "reports/index.html").write_text(
                     '<link rel="stylesheet" href="style.css"><script src="app.js"></script>'
                 )
+                (root / "reports/app.js").write_text("")
+                with self.assertRaisesRegex(ValueError, "Empty reports asset"):
+                    check(url, SHA, "1.2.3", reports=True)
+                (root / "reports/app.js").write_text("// app")
                 current_publication = publication.read_bytes()
                 archived_publication = json.dumps(
                     {

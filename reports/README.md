@@ -7,12 +7,12 @@ the pinned `livingproof` runtime image, then assembled with
 
 | Configuration | Scenario | Expected Health verdict |
 |---|---|---|
-| `verify/nominal-doorway-90cm.json` | `walk-hallway-doorway-90cm@0.1.0` | PASS |
-| `verify/fall-watertight-doorway.json` | `walk-hallway-watertight-doorway@0.1.0` | FAIL |
+| `reports/verify/nominal-doorway-90cm.json` | `walk-hallway-doorway-90cm@0.1.0` | PASS |
+| `reports/verify/fall-watertight-doorway.json` | `walk-hallway-watertight-doorway@0.1.0` | FAIL |
 
 Each run executes only `livingproof-health` (from the candidate or released
 wheel under test) and `livingproof-run-integrity` (from the pinned `livingproof`
-image, referenced without a version pin in `verify/evaluators/run-integrity.json`
+image, referenced without a version pin in `reports/verify/evaluators/run-integrity.json`
 because `livingproof-verifier` currently requires a version string for bare
 `{"package": "..."}` entries), with video replays enabled.
 
@@ -22,7 +22,7 @@ assets (`app.js` and stylesheet), `index.html#run=` detail links, and video
 replay container headers and declared SHA-256 digests. The retired downstream
 consumer-report republisher (`tools/docs/reports.py`) has been removed.
 
-`legacy/unitree-g1/` is the archived v1.5.0 G1 report exactly as it was served
+`reports/legacy/unitree-g1/` is the archived v1.5.0 G1 report exactly as it was served
 (26 files including the old index and publication record are checked by
 `tools/docs/retained-site.sha256`; the `unitree-g1/` subtree is kept byte-for-byte).
 It is published unchanged under `reports/unitree-g1/` so existing archived links keep
