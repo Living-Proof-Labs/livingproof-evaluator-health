@@ -91,14 +91,14 @@ jobs:
           echo "HEALTH_VERSION=$HEALTH_VERSION" >> "$GITHUB_ENV"
       - name: Prepare Health runtime image
         id: runtime-image
-        uses: Living-Proof-Labs/livingproof/.github/actions/system-test@06db43969e9bfab2ef46af863d5d073703763127 # v17.9.40
+        uses: Living-Proof-Labs/livingproof/.github/actions/system-test@7a61701007082fc53eb45a5c9165bb91ad024515 # v17.9.42
         with:
           step: prepare-image
           base-image: ${{ env.RUNTIME_IMAGE }}
           wheel-dir: artifacts/health-candidate
           post-install: pip check
       - name: Put the prepared Living Proof CLI first on PATH
-        uses: Living-Proof-Labs/livingproof/.github/actions/system-test@06db43969e9bfab2ef46af863d5d073703763127 # v17.9.40
+        uses: Living-Proof-Labs/livingproof/.github/actions/system-test@7a61701007082fc53eb45a5c9165bb91ad024515 # v17.9.42
         with:
           step: setup-shim
           image: ${{ steps.runtime-image.outputs.image }}
@@ -397,14 +397,14 @@ jobs:
           (cd "${RUNNER_TEMP}/health-wheel" && sha256sum *.whl > SHA256SUMS)
       - name: Prepare Health runtime image with the released wheel
         id: runtime-image
-        uses: Living-Proof-Labs/livingproof/.github/actions/system-test@06db43969e9bfab2ef46af863d5d073703763127 # v17.9.40
+        uses: Living-Proof-Labs/livingproof/.github/actions/system-test@7a61701007082fc53eb45a5c9165bb91ad024515 # v17.9.42
         with:
           step: prepare-image
           base-image: ${{ env.RUNTIME_IMAGE }}
           wheel-dir: ${{ runner.temp }}/health-wheel
           post-install: pip check
       - name: Put the prepared Living Proof CLI first on PATH
-        uses: Living-Proof-Labs/livingproof/.github/actions/system-test@06db43969e9bfab2ef46af863d5d073703763127 # v17.9.40
+        uses: Living-Proof-Labs/livingproof/.github/actions/system-test@7a61701007082fc53eb45a5c9165bb91ad024515 # v17.9.42
         with:
           step: setup-shim
           image: ${{ steps.runtime-image.outputs.image }}
