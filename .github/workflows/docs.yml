@@ -91,14 +91,14 @@ jobs:
           echo "HEALTH_VERSION=$HEALTH_VERSION" >> "$GITHUB_ENV"
       - name: Prepare Health runtime image
         id: runtime-image
-        uses: Living-Proof-Labs/livingproof/.github/actions/system-test@9d704551fdbafeea429d97cba93a37ba4ba069ba # v18.0.0
+        uses: Living-Proof-Labs/livingproof/.github/actions/system-test@84e77a4f4ad584a53e17d3439e43ebcbb2f2ea17 # v18.0.3
         with:
           step: prepare-image
           base-image: ${{ env.RUNTIME_IMAGE }}
           wheel-dir: artifacts/health-candidate
           post-install: pip check
       - name: Put the prepared Living Proof CLI first on PATH
-        uses: Living-Proof-Labs/livingproof/.github/actions/system-test@9d704551fdbafeea429d97cba93a37ba4ba069ba # v18.0.0
+        uses: Living-Proof-Labs/livingproof/.github/actions/system-test@84e77a4f4ad584a53e17d3439e43ebcbb2f2ea17 # v18.0.3
         with:
           step: setup-shim
           image: ${{ steps.runtime-image.outputs.image }}
@@ -397,14 +397,14 @@ jobs:
           (cd "${RUNNER_TEMP}/health-wheel" && sha256sum *.whl > SHA256SUMS)
       - name: Prepare Health runtime image with the released wheel
         id: runtime-image
-        uses: Living-Proof-Labs/livingproof/.github/actions/system-test@9d704551fdbafeea429d97cba93a37ba4ba069ba # v18.0.0
+        uses: Living-Proof-Labs/livingproof/.github/actions/system-test@84e77a4f4ad584a53e17d3439e43ebcbb2f2ea17 # v18.0.3
         with:
           step: prepare-image
           base-image: ${{ env.RUNTIME_IMAGE }}
           wheel-dir: ${{ runner.temp }}/health-wheel
           post-install: pip check
       - name: Put the prepared Living Proof CLI first on PATH
-        uses: Living-Proof-Labs/livingproof/.github/actions/system-test@9d704551fdbafeea429d97cba93a37ba4ba069ba # v18.0.0
+        uses: Living-Proof-Labs/livingproof/.github/actions/system-test@84e77a4f4ad584a53e17d3439e43ebcbb2f2ea17 # v18.0.3
         with:
           step: setup-shim
           image: ${{ steps.runtime-image.outputs.image }}
