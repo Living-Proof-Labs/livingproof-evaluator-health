@@ -129,7 +129,7 @@ verifier-smoke = [
 
 [package.metadata]
 requires-dist = [
-    { name = "livingproof-common", specifier = "==1.2.46" },
+    { name = "livingproof-common", specifier = ">=1.2.46" },
     { name = "livingproof-health", specifier = ">=1.8.0" },
 ]
 
