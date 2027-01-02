@@ -128,7 +128,7 @@ jobs:
           artifact-name: health-origin-results-candidate-${{ github.run_id }}-${{ github.run_attempt }}
           retention-days: 1
       - name: Assemble origin Health reports
-        uses: Living-Proof-Labs/report-action@ca017bc496544bfc6497ccb9eec06d45c83068ff # v1.14.3
+        uses: Living-Proof-Labs/report-action@bee93e61ff1f8eb0a525e8a2f519211911741d9e # v1.14.4
         with:
           target: ${{ github.repository }}#${{ steps.results.outputs.artifact-id }}
           output: ${{ github.workspace }}/artifacts/site/reports
@@ -434,7 +434,7 @@ jobs:
           artifact-name: health-origin-results-release-${{ github.run_id }}-${{ github.run_attempt }}
           retention-days: 1
       - name: Assemble origin Health reports
-        uses: Living-Proof-Labs/report-action@ca017bc496544bfc6497ccb9eec06d45c83068ff # v1.14.3
+        uses: Living-Proof-Labs/report-action@bee93e61ff1f8eb0a525e8a2f519211911741d9e # v1.14.4
         with:
           target: ${{ github.repository }}#${{ steps.results.outputs.artifact-id }}
           output: ${{ github.workspace }}/artifacts/site/reports
