@@ -377,3 +377,22 @@ class OriginReportsTest(unittest.TestCase):
         (self.reports / "unitree-g1").symlink_to(self.reports / "missing-target")
         with self.assertRaisesRegex(SystemExit, "already contains the archived route"):
             finalize(self.reports, health_version="2.3.31", release_commit="a" * 40)
+
+    def test_verify_configs_use_unversioned_run_integrity_package(self) -> None:
+        verify_dir = Path(__file__).resolve().parents[2] / "reports" / "verify"
+        configs = sorted(verify_dir.glob("*.json"))
+        self.assertEqual(
+            [cfg.name for cfg in configs],
+            ["fall-watertight-doorway.json", "nominal-doorway-90cm.json"],
+        )
+        self.assertFalse((verify_dir / "evaluators").exists())
+        for cfg in configs:
+            data = json.loads(cfg.read_text(encoding="utf-8"))
+            self.assertEqual(
+                data["evaluators"],
+                [
+                    {"descriptor": "../../livingproof-evaluator.json"},
+                    {"package": "livingproof-evaluator-run"},
+                ],
+                msg=cfg.name,
+            )

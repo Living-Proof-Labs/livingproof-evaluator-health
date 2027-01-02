@@ -11,10 +11,9 @@ the pinned `livingproof` runtime image, then assembled with
 | `reports/verify/fall-watertight-doorway.json` | `walk-hallway-watertight-doorway@0.1.0` | FAIL |
 
 Each run executes only `livingproof-health` (from the candidate or released
-wheel under test) and `livingproof-run-integrity` (from the pinned `livingproof`
-image, referenced without a version pin in `reports/verify/evaluators/run-integrity.json`
-because `livingproof-verifier` currently requires a version string for bare
-`{"package": "..."}` entries), with video replays enabled.
+wheel under test) and `livingproof-run-integrity` (referenced by unversioned
+package name `{"package": "livingproof-evaluator-run"}` and resolved from the
+pinned `livingproof` image), with video replays enabled.
 
 `tools/docs/origin_reports.py` and `tools/docs/smoke.py --reports` enforce the
 allowed evaluator set, matching Health and image versions, interactive viewer

@@ -20,7 +20,7 @@
       "descriptor": "../../livingproof-evaluator.json"
     },
     {
-      "descriptor": "evaluators/run-integrity.json"
+      "package": "livingproof-evaluator-run"
     }
   ]
 }
